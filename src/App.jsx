@@ -27,8 +27,6 @@ import {
   FolderOpen,
   X,
   Search,
-  Lock,
-  UserCheck,
   Edit3,
   FileSpreadsheet,
   ShieldCheck,
@@ -79,7 +77,7 @@ const appId = 'presupuestador-honorarios';
 const HOY_ISO = new Date().toISOString().slice(0, 10);
 
 // ============================================================================
-// CARGADOR DINÁMICO DE SHEETJS (.XLSX / .XLSM) PARA LEER MATRIZ_LOCAL
+// CARGADOR DINÁMICO DE SHEETJS (.XLSX / .XLSM) PARA LEER MATRIZ_LOCAL (ADMIN)
 // ============================================================================
 function cargarSheetJs() {
   return new Promise((resolve, reject) => {
@@ -1166,7 +1164,7 @@ export default function App() {
     return cats.length ? cats.join(' + ') : 'TRAMITE';
   }, [itemsCalculados]);
 
-  // Generador automático de la Sección 4 (réplica exacta de GenerarBorradorCompletoSeccion4)
+  // Generador automático de la Sección 4
   const borradorAutoSeccion4 = useMemo(() => {
     const tieneObra = itemsCalculados.some(
       (x) => x.rubro?.categoria === 'OBRA' || x.rubro?.categoria === 'REFORMA' || x.rubro?.divide4Etapas
@@ -1587,7 +1585,7 @@ export default function App() {
   if (!authReady) {
     return (
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center text-sm gap-2">
-        <Cloud className="w-5 h-5 animate-pulse text-blue-400" />
+        <Cloud className="w-5 h-5 animate-pulse text-slate-300" />
         <span>Cargando Presupuestador de Honorarios...</span>
       </div>
     );
@@ -1811,6 +1809,86 @@ export default function App() {
                   Los rubros nuevos o modificados por arquitectos quedan privados con marca <strong>(*)</strong> hasta que los oficialices aquí para todos.
                 </p>
               </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => excelInputRef.current?.click()}
+                  className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold inline-flex items-center gap-1.5"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>Cargar Excel Matriz</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVistaAdminOpen(false)}
+                  className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white font-bold text-slate-700"
+                >
+                  Cerrar
+                </button>
+              </div>
+            </div>
+
+            {propuestasMatriz.filter((p) => p.status === 'PENDIENTE').length === 0 ? (
+              <div className="text-slate-500 py-2">
+                No hay cambios ni rubros nuevos pendientes de autorización.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-200 bg-slate-50 rounded-xl border border-slate-200">
+                {propuestasMatriz
+                  .filter((p) => p.status === 'PENDIENTE')
+                  .map((prop) => (
+                    <div key={prop.id} className="p-3 flex flex-wrap items-center justify-between gap-3">
+                      <div className="space-y-0.5">
+                        <div className="font-extrabold text-slate-900">
+                          <span className="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] mr-1.5">
+                            {prop.tipo === 'NUEVO' ? 'RUBRO NUEVO' : 'AJUSTE TARIFA'}
+                          </span>
+                          {prop.nombreRubro}
+                        </div>
+                        <div className="text-slate-600">
+                          Enviado por: <strong>{prop.arquitecto}</strong> ({prop.email})
+                        </div>
+                        {prop.tipo === 'AJUSTE' && prop.valoresNuevos && (
+                          <div className="text-[11px] text-slate-700">
+                            Propuesto: Mín. <strong>{prop.valoresNuevos.minUI} U.I.</strong>
+                            {prop.esObra
+                              ? ` · Obra USD ${prop.valoresNuevos.costoObraUsdM2}/m² · Hon. ${prop.valoresNuevos.pctHonObra}%`
+                              : ` · Unit. ${prop.valoresNuevos.unitUI} U.I./m²`}
+                            {prop.valoresOficiales && (
+                              <span className="text-slate-500 ml-2">
+                                (Oficial: Mín. {prop.valoresOficiales.minUI} U.I.
+                                {prop.esObra
+                                  ? ` · USD ${prop.valoresOficiales.costoObraUsdM2}/m² · ${prop.valoresOficiales.pctHonObra}%`
+                                  : ` · ${prop.valoresOficiales.unitUI} U.I./m²`}
+                                )
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => aprobarPropuestaMatrizAdmin(prop)}
+                          className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold"
+                        >
+                          Oficializar para todos
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => mantenerPrivadoPropuestaAdmin(prop)}
+                          className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold"
+                        >
+                          Dejar solo al usuario
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </section>
+        )}
+
         {/* BLOQUE 1: DATOS CLIENTE Y DATOS PARA PRESUPUESTO PDF */}
         <section className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2.5">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 text-xs">
@@ -2048,16 +2126,6 @@ export default function App() {
                   }
                 }}
                 placeholder="0"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-right font-bold"
-              />
-            </div>
-
-            <div className="md:col-span-1">
-              <label className="text-[10px] font-bold uppercase text-slate-500">Desc. Extra %</label>
-              <input
-                type="number"
-                value={descExtraInput}
-                onChange={(e) => setDescExtraInput(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-right font-bold"
               />
             </div>
@@ -2446,7 +2514,7 @@ export default function App() {
       </main>
 
       {/* ====================================================================
-          HOJA DE IMPRESIÓN PDF PROFESIONAL (RÉPLICA DE DOCUMENTO_PDF_PRESUPUESTO)
+          HOJA DE IMPRESIÓN PDF PROFESIONAL
       ==================================================================== */}
       <div className="hidden print:block max-w-4xl mx-auto p-6 text-slate-900 bg-white text-xs">
         <div className="flex items-start justify-between border-b-2 border-slate-900 pb-4">
@@ -3642,6 +3710,26 @@ export default function App() {
                 </>
               )}
             </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t">
+              <button
+                type="button"
+                onClick={() => setModalNuevoRubroOpen(false)}
+                className="px-3.5 py-1.5 rounded-lg border font-bold"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold"
+              >
+                {isAdminSession ? 'Guardar Rubro Oficial' : 'Guardar Rubro (*)'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* MODAL EDITAR DESCRIPCIÓN DE PROYECTO Y SECCIÓN 4 ANTES DE IMPRIMIR PDF */}
       {modalEditarDescripOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 print:hidden">
@@ -3773,8 +3861,6 @@ export default function App() {
   );
 }
 
-// ============================================================================
-// PORTAL DE INGRESO
 // ============================================================================
 // PORTAL DE INGRESO SOBRIO (SIN PESTAÑA ADMINISTRADOR — ACCESO OCULTO POR CORREO)
 // ============================================================================
