@@ -712,6 +712,10 @@ export default function App() {
       setEstudio((p) => ({ ...p, ...remoteUser.estudioProfile }));
     }
   }, [currentAccount?.id, registeredUsers]);
+
+  const rubrosEfectivos = useMemo(() => {
+    const listaOficial = rubrosCatalogo.map((r) => {
+      const ov = overridesRubrosUsuario[r.id];
       if (!ov) {
         return { ...r, esAjustadoLocal: false, oficialRef: r };
       }
