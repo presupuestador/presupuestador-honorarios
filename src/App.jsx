@@ -557,8 +557,9 @@ export default function App() {
     padron: ''
   });
   const [estudio, setEstudio] = useState({
-    arquitectoFirma: 'Alvaro Brito',
-    cuentaWhatsapp: 'BROU CA 000872688-00002 (WhatsApp 099166559)',
+    arquitectoFirma: '',
+    cuentaBanco: '',
+    whatsapp: '',
     logoUrl: ''
   });
   const [monedaPdf, setMonedaPdf] = useState('UYU');
@@ -568,8 +569,9 @@ export default function App() {
   const [busquedaRubro, setBusquedaRubro] = useState('');
   const [rubroElegidoId, setRubroElegidoId] = useState('');
   const [mostrarDropdownRubros, setMostrarDropdownRubros] = useState(false);
+  const [indiceRubroActivo, setIndiceRubroActivo] = useState(0);
   const [supInput, setSupInput] = useState('');
-  const [descExtraInput, setDescExtraInput] = useState(0);
+  const [descExtraInput, setDescExtraInput] = useState('');
 
   // Items cargados en el presupuesto
   const [itemsCotizados, setItemsCotizados] = useState([]);
@@ -609,6 +611,7 @@ export default function App() {
   const [toast, setToast] = useState(null);
   const logoInputRef = useRef(null);
   const excelInputRef = useRef(null);
+  const itemDropdownRefs = useRef([]);
   const saveTimerRef = useRef(null);
   const hidratandoRef = useRef(false);
 
@@ -1037,6 +1040,16 @@ export default function App() {
     );
   }, [rubrosEfectivos, busquedaRubro]);
 
+  useEffect(() => {
+    setIndiceRubroActivo(0);
+  }, [busquedaRubro, rubrosFiltradosBuscador.length]);
+
+  useEffect(() => {
+    if (mostrarDropdownRubros && itemDropdownRefs.current[indiceRubroActivo]) {
+      itemDropdownRefs.current[indiceRubroActivo].scrollIntoView({ block: 'nearest' });
+    }
+  }, [indiceRubroActivo, mostrarDropdownRubros]);
+
   const rubroElegidoObj = useMemo(
     () => rubrosEfectivos.find((r) => r.id === rubroElegidoId) || null,
     [rubrosEfectivos, rubroElegidoId]
@@ -1195,7 +1208,13 @@ export default function App() {
     txt += tieneObra
       ? '• 50 % al confirmar cada etapa, 50 % al terminar la misma.\n'
       : '• 50 % al confirmar el presupuesto, 40 % al presentar el trámite ante los organismos y 10 % al aprobarse.\n';
-    txt += `• Para ajuste de pagos se toma como referencia la Unidad Indexada del día (${fechaPresupuesto}) — COTIZACIÓN U.I.: $ ${cotizaciones.ui} | DÓLAR BROU: $ ${cotizaciones.usdBrou} | ${estudio.cuentaWhatsapp}\n`;
+    const datosContactoCobro = [
+      estudio.cuentaBanco?.trim() ? `Cuenta: ${estudio.cuentaBanco.trim()}` : '',
+      estudio.whatsapp?.trim() ? `WhatsApp: ${estudio.whatsapp.trim()}` : ''
+    ]
+      .filter(Boolean)
+      .join(' | ');
+    txt += `• Para ajuste de pagos se toma como referencia la Unidad Indexada del día (${fechaPresupuesto}) — COTIZACIÓN U.I.: $ ${cotizaciones.ui} | DÓLAR BROU: $ ${cotizaciones.usdBrou}${datosContactoCobro ? ` | ${datosContactoCobro}` : ''}\n`;
     txt += '• Los gastos extras y municipales están sujetos a liquidación por parte de los organismos, pagando los mismos en red de cobranza.\n';
 
     if (tieneObra) {
@@ -1239,7 +1258,8 @@ export default function App() {
     etapasActivas,
     fechaPresupuesto,
     cotizaciones,
-    estudio.cuentaWhatsapp,
+    estudio.cuentaBanco,
+    estudio.whatsapp,
     descProyecto
   ]);
 
@@ -1296,7 +1316,7 @@ export default function App() {
     setBusquedaRubro('');
     setRubroElegidoId('');
     setSupInput('');
-    setDescExtraInput(0);
+    setDescExtraInput('');
     mostrarToast(`Agregado: ${rubroElegidoObj.nombre}`);
   };
 
@@ -1763,15 +1783,6 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => excelInputRef.current?.click()}
-              title="Importar tu hoja MATRIZ_LOCAL desde Excel (.xlsx / .xlsm)"
-              className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold inline-flex items-center gap-1.5"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-slate-300" />
-              <span>Importar Excel</span>
-            </button>
-            <button
-              type="button"
               onClick={() => {
                 setCurrentAccount(null);
                 setIsAdminSession(false);
@@ -1800,93 +1811,19 @@ export default function App() {
                   Los rubros nuevos o modificados por arquitectos quedan privados con marca <strong>(*)</strong> hasta que los oficialices aquí para todos.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setVistaAdminOpen(false)}
-                className="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 font-bold text-slate-700"
-              >
-                Cerrar Panel
-              </button>
-            </div>
-
-            {propuestasMatriz.filter((p) => p.status === 'PENDIENTE').length === 0 ? (
-              <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 text-slate-500">
-                No hay cambios ni rubros nuevos pendientes de autorización.
-              </div>
-            ) : (
-              <div className="space-y-2 max-h-72 overflow-y-auto">
-                {propuestasMatriz
-                  .filter((p) => p.status === 'PENDIENTE')
-                  .map((prop) => (
-                    <div
-                      key={prop.id}
-                      className="bg-slate-50 rounded-xl border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-3"
-                    >
-                      <div className="space-y-0.5">
-                        <div className="font-extrabold text-slate-900">
-                          <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 text-[10px] mr-2">
-                            {prop.tipo === 'NUEVO' ? 'ALTA RUBRO NUEVO' : 'AJUSTE TARIFA'}
-                          </span>
-                          {prop.nombreRubro}
-                        </div>
-                        <div className="text-[11px] text-slate-600">
-                          Propuesto por: <strong>{prop.arquitecto}</strong> ({prop.email})
-                        </div>
-                        {prop.tipo === 'AJUSTE' ? (
-                          <div className="text-[11px] text-slate-700">
-                            Oficial: Mín. {prop.valoresOficiales?.minUI} UI
-                            {prop.esObra
-                              ? ` · Obra USD ${prop.valoresOficiales?.costoObraUsdM2}/m² · ${prop.valoresOficiales?.pctHonObra}%`
-                              : ` · ${prop.valoresOficiales?.unitUI} UI/m²`}{' '}
-                            → <strong className="text-slate-950">Propuesto: Mín. {prop.valoresNuevos?.minUI} UI</strong>
-                            {prop.esObra
-                              ? ` · Obra USD ${prop.valoresNuevos?.costoObraUsdM2}/m² · ${prop.valoresNuevos?.pctHonObra}%`
-                              : ` · ${prop.valoresNuevos?.unitUI} UI/m²`}
-                          </div>
-                        ) : (
-                          <div className="text-[11px] text-slate-700">
-                            Categoría: <strong>{prop.rubroPropuesto?.categoria}</strong> · Mín.{' '}
-                            <strong>{prop.rubroPropuesto?.minUI} UI</strong>
-                            {prop.rubroPropuesto?.divide4Etapas
-                              ? ` · USD ${prop.rubroPropuesto?.costoObraUsdM2}/m² · ${prop.rubroPropuesto?.pctHonObra}%`
-                              : ` · ${prop.rubroPropuesto?.unitUI} UI/m²`}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => aprobarPropuestaMatrizAdmin(prop)}
-                          className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold"
-                        >
-                          Oficializar para todos
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => mantenerPrivadoPropuestaAdmin(prop)}
-                          className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 font-semibold"
-                        >
-                          Dejar privado
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* BLOQUE 1: DATOS CLIENTE, ARQUITECTO, MONEDA Y BOTONES RÁPIDOS */}
+        {/* BLOQUE 1: DATOS CLIENTE Y DATOS PARA PRESUPUESTO PDF */}
         <section className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2.5">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 text-xs">
             <div className="lg:col-span-6 space-y-2">
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                Datos del Cliente / Obra
+              </div>
               <div className="grid grid-cols-12 items-center gap-2">
                 <label className="col-span-4 font-bold text-slate-700 uppercase">Nombre Cliente:</label>
                 <input
                   value={cliente.nombre}
                   onChange={(e) => setCliente({ ...cliente, nombre: e.target.value })}
-                  placeholder="Ej: HUMBERTO GONZALEZ"
+                  placeholder="Nombre del cliente"
                   className="col-span-8 rounded-lg border border-slate-300 px-3 py-1.5 font-semibold"
                 />
               </div>
@@ -1917,62 +1854,44 @@ export default function App() {
             </div>
 
             <div className="lg:col-span-6 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                  Para presupuesto PDF
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setModalNuevoRubroOpen(true)}
+                  className="px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 font-bold text-slate-800 text-[11px]"
+                >
+                  + Nuevo Rubro
+                </button>
+              </div>
               <div className="grid grid-cols-12 items-center gap-2">
-                <label className="col-span-4 font-bold text-slate-700 uppercase">Arquitecto Firma:</label>
+                <label className="col-span-4 font-bold text-slate-700 uppercase">Nombre:</label>
                 <input
                   value={estudio.arquitectoFirma}
                   onChange={(e) => actualizarPerfilEstudio({ arquitectoFirma: e.target.value })}
+                  placeholder="Nombre del profesional o estudio"
                   className="col-span-8 rounded-lg border border-slate-300 px-3 py-1.5 font-semibold"
                 />
               </div>
               <div className="grid grid-cols-12 items-center gap-2">
-                <label className="col-span-4 font-bold text-slate-700 uppercase">Cuenta / WhatsApp:</label>
+                <label className="col-span-4 font-bold text-slate-700 uppercase">Cuenta Banco:</label>
                 <input
-                  value={estudio.cuentaWhatsapp}
-                  onChange={(e) => actualizarPerfilEstudio({ cuentaWhatsapp: e.target.value })}
+                  value={estudio.cuentaBanco}
+                  onChange={(e) => actualizarPerfilEstudio({ cuentaBanco: e.target.value })}
+                  placeholder="Ej: BROU CA 000000000-00000"
                   className="col-span-8 rounded-lg border border-slate-300 px-3 py-1.5"
                 />
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-bold text-slate-700 uppercase mr-1">Moneda PDF:</span>
-                  {['UYU', 'USD', 'UI'].map((m) => (
-                    <label
-                      key={m}
-                      className={`px-2.5 py-1 rounded-lg border cursor-pointer font-bold transition ${
-                        monedaPdf === m
-                          ? 'bg-slate-900 text-white border-slate-900'
-                          : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="monedaPdf"
-                        checked={monedaPdf === m}
-                        onChange={() => setMonedaPdf(m)}
-                        className="sr-only"
-                      />
-                      {m === 'UYU' ? '$ UYU' : m === 'UI' ? 'U.I.' : 'USD'}
-                    </label>
-                  ))}
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setModalNuevoRubroOpen(true)}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 font-bold text-slate-800"
-                  >
-                    + Nuevo Rubro
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setModalEditarDescripOpen(true)}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 font-bold text-slate-800"
-                  >
-                    Editar Descrip.
-                  </button>
-                </div>
+              <div className="grid grid-cols-12 items-center gap-2">
+                <label className="col-span-4 font-bold text-slate-700 uppercase">WhatsApp:</label>
+                <input
+                  value={estudio.whatsapp}
+                  onChange={(e) => actualizarPerfilEstudio({ whatsapp: e.target.value })}
+                  placeholder="Ej: 099 000 000"
+                  className="col-span-8 rounded-lg border border-slate-300 px-3 py-1.5"
+                />
               </div>
             </div>
           </div>
@@ -1980,8 +1899,32 @@ export default function App() {
 
         {/* BLOQUE 2: INGRESAR PRESUPUESTO Y TABLA DE RUBROS COTIZADOS */}
         <section className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-3">
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
-            Ingresar Presupuesto ({rubrosEfectivos.length} rubros disponibles — doble clic en la tabla para editar el rubro y ver el Recomendado Matriz)
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+              Ingresar Presupuesto ({rubrosEfectivos.length} rubros disponibles — doble clic en la tabla para editar el rubro y ver el Recomendado Matriz)
+            </div>
+            <div className="flex items-center gap-1.5 text-xs">
+              <span className="font-bold text-slate-600 uppercase text-[10px] mr-1">Moneda:</span>
+              {['UYU', 'USD', 'UI'].map((m) => (
+                <label
+                  key={m}
+                  className={`px-2.5 py-1 rounded-lg border cursor-pointer font-bold transition ${
+                    monedaPdf === m
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="monedaPdf"
+                    checked={monedaPdf === m}
+                    onChange={() => setMonedaPdf(m)}
+                    className="sr-only"
+                  />
+                  {m === 'UYU' ? '$ UYU' : m === 'UI' ? 'U.I.' : 'USD'}
+                </label>
+              ))}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end text-xs">
@@ -1998,34 +1941,77 @@ export default function App() {
                     setRubroElegidoId('');
                     setMostrarDropdownRubros(true);
                   }}
-                  placeholder="Ej: obra nueva vivienda, bomberos, informes técnicos, BPS..."
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      setMostrarDropdownRubros(true);
+                      setIndiceRubroActivo((prev) =>
+                        rubrosFiltradosBuscador.length > 0
+                          ? (prev + 1) % rubrosFiltradosBuscador.length
+                          : 0
+                      );
+                    } else if (e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      setMostrarDropdownRubros(true);
+                      setIndiceRubroActivo((prev) =>
+                        rubrosFiltradosBuscador.length > 0
+                          ? (prev - 1 + rubrosFiltradosBuscador.length) %
+                            rubrosFiltradosBuscador.length
+                          : 0
+                      );
+                    } else if (e.key === 'Enter') {
+                      e.preventDefault();
+                      if (mostrarDropdownRubros && rubrosFiltradosBuscador[indiceRubroActivo]) {
+                        const elegido = rubrosFiltradosBuscador[indiceRubroActivo];
+                        setRubroElegidoId(elegido.id);
+                        setBusquedaRubro(elegido.nombre);
+                        setMostrarDropdownRubros(false);
+                      } else if (rubroElegidoObj) {
+                        agregarRubroALista();
+                      }
+                    } else if (e.key === 'Escape') {
+                      setMostrarDropdownRubros(false);
+                    }
+                  }}
+                  placeholder="Ej: obra nueva vivienda, cocina, bomberos, informes técnicos..."
                   className="w-full pl-8 pr-3 py-2 rounded-lg border border-slate-300 font-semibold"
                 />
               </div>
               {mostrarDropdownRubros && rubrosFiltradosBuscador.length > 0 && (
                 <div className="absolute z-40 left-0 right-0 mt-1 bg-white border border-slate-300 rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y">
-                  {rubrosFiltradosBuscador.map((r) => (
-                    <button
-                      key={r.id}
-                      type="button"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        setRubroElegidoId(r.id);
-                        setBusquedaRubro(r.nombre);
-                        setMostrarDropdownRubros(false);
-                      }}
-                      className="w-full text-left px-3 py-2 hover:bg-slate-900 hover:text-white flex items-center justify-between gap-2 transition"
-                    >
-                      <span className="font-semibold truncate">
-                        {r.nombre} {r.esAjustadoLocal ? '(*)' : ''}
-                      </span>
-                      <span className="text-[10px] opacity-75 shrink-0">
-                        {r.divide4Etapas
-                          ? `${r.pctHonObra}% · USD ${r.costoObraUsdM2}/m²`
-                          : `Mín. ${r.minUI} UI · ${r.unitUI} UI/m²`}
-                      </span>
-                    </button>
-                  ))}
+                  {rubrosFiltradosBuscador.map((r, idx) => {
+                    const activo = idx === indiceRubroActivo;
+                    return (
+                      <button
+                        key={r.id}
+                        ref={(el) => {
+                          itemDropdownRefs.current[idx] = el;
+                        }}
+                        type="button"
+                        onMouseEnter={() => setIndiceRubroActivo(idx)}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setRubroElegidoId(r.id);
+                          setBusquedaRubro(r.nombre);
+                          setMostrarDropdownRubros(false);
+                        }}
+                        className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 transition ${
+                          activo
+                            ? 'bg-slate-900 text-white'
+                            : 'bg-white text-slate-900 hover:bg-slate-100'
+                        }`}
+                      >
+                        <span className="font-semibold truncate">
+                          {r.nombre} {r.esAjustadoLocal ? '(*)' : ''}
+                        </span>
+                        <span className="text-[10px] opacity-75 shrink-0">
+                          {r.divide4Etapas
+                            ? `${r.pctHonObra}% · USD ${r.costoObraUsdM2}/m²`
+                            : `Mín. ${r.minUI} UI · ${r.unitUI} UI/m²`}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -2033,9 +2019,34 @@ export default function App() {
             <div className="md:col-span-1">
               <label className="text-[10px] font-bold uppercase text-slate-500">Sup. m²</label>
               <input
-                type="number"
+                type="text"
+                inputMode="decimal"
                 value={supInput}
-                onChange={(e) => setSupInput(e.target.value)}
+                onChange={(e) => setSupInput(e.target.value.replace(/[^0-9.,]/g, ''))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    agregarRubroALista();
+                  }
+                }}
+                placeholder="0"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-right font-bold"
+              />
+            </div>
+
+            <div className="md:col-span-1">
+              <label className="text-[10px] font-bold uppercase text-slate-500">Desc. Extra %</label>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={descExtraInput}
+                onChange={(e) => setDescExtraInput(e.target.value.replace(/[^0-9.,]/g, ''))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    agregarRubroALista();
+                  }
+                }}
                 placeholder="0"
                 className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-right font-bold"
               />
@@ -2424,7 +2435,7 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={() => setModalEditarDescripOpen(true)}
               className="px-5 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 text-white font-extrabold text-xs sm:text-sm tracking-wide inline-flex items-center gap-2 shadow-sm"
             >
               <Printer className="w-4 h-4" />
@@ -2444,14 +2455,17 @@ export default function App() {
               <img src={estudio.logoUrl} alt="Logo" className="max-h-14 object-contain" />
             ) : (
               <div className="text-lg font-extrabold tracking-tight uppercase">
-                {estudio.arquitectoFirma} | {obtenerTituloProfesional(estudio.arquitectoFirma)}
+                {estudio.arquitectoFirma || 'Estudio de Arquitectura'}
+                {estudio.arquitectoFirma ? ` | ${obtenerTituloProfesional(estudio.arquitectoFirma)}` : ''}
               </div>
             )}
           </div>
           <div className="text-right space-y-0.5">
-            <div className="text-sm font-extrabold">
-              {estudio.arquitectoFirma} | {obtenerTituloProfesional(estudio.arquitectoFirma)}
-            </div>
+            {estudio.arquitectoFirma && (
+              <div className="text-sm font-extrabold">
+                {estudio.arquitectoFirma} | {obtenerTituloProfesional(estudio.arquitectoFirma)}
+              </div>
+            )}
             <div className="text-[11px] text-slate-600">
               Presupuesto N° <strong>{numeroPresupuesto}</strong> · Fecha: <strong>{fechaPresupuesto}</strong> · Moneda:{' '}
               <strong>{monedaPdf === 'UYU' ? '$ UYU' : monedaPdf === 'UI' ? 'U.I.' : 'USD'}</strong>
@@ -2637,8 +2651,12 @@ export default function App() {
 
         <div className="mt-12 flex justify-end">
           <div className="w-60 border-t border-slate-700 pt-1.5 text-center">
-            <div className="font-extrabold text-slate-900">{estudio.arquitectoFirma}</div>
-            <div className="text-[10px] text-slate-600">{obtenerTituloProfesional(estudio.arquitectoFirma)}</div>
+            <div className="font-extrabold text-slate-900">
+              {estudio.arquitectoFirma || 'Estudio de Arquitectura'}
+            </div>
+            {estudio.arquitectoFirma && (
+              <div className="text-[10px] text-slate-600">{obtenerTituloProfesional(estudio.arquitectoFirma)}</div>
+            )}
           </div>
         </div>
       </div>
@@ -3241,27 +3259,39 @@ export default function App() {
             </div>
             <div className="space-y-3">
               <label className="block space-y-1">
-                <span className="font-bold">1. Superficie del Rubro (SUP. m²):</span>
+                <span className="font-bold">Superficie del Rubro (m²):</span>
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="decimal"
                   value={modalEditarItem.sup}
-                  onChange={(e) => setModalEditarItem((p) => ({ ...p, sup: parseNum(e.target.value) }))}
+                  onChange={(e) =>
+                    setModalEditarItem((p) => ({
+                      ...p,
+                      sup: e.target.value.replace(/[^0-9.,]/g, '')
+                    }))
+                  }
                   className="w-full rounded-lg border px-3 py-2 font-bold"
                 />
               </label>
               <label className="block space-y-1">
-                <span className="font-bold">2. Descuento Extra (%):</span>
+                <span className="font-bold">Descuento Extra (%):</span>
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="decimal"
                   value={modalEditarItem.descExtra}
-                  onChange={(e) => setModalEditarItem((p) => ({ ...p, descExtra: parseNum(e.target.value) }))}
+                  onChange={(e) =>
+                    setModalEditarItem((p) => ({
+                      ...p,
+                      descExtra: e.target.value.replace(/[^0-9.,]/g, '')
+                    }))
+                  }
                   className="w-full rounded-lg border px-3 py-2 font-bold"
                 />
               </label>
               <div className="p-2.5 rounded-xl bg-slate-50 border text-slate-600 font-semibold">
-                Descuento automático por escala de {modalEditarItem.sup || 0} m²:{' '}
-                <strong className="text-emerald-700">
-                  {fmtPct(calcularDescuentoAutomaticoM2(modalEditarItem.sup))}
+                Descuento automático por escala de {parseNum(modalEditarItem.sup) || 0} m²:{' '}
+                <strong className="text-slate-900">
+                  {fmtPct(calcularDescuentoAutomaticoM2(parseNum(modalEditarItem.sup)))}
                 </strong>
               </div>
             </div>
@@ -3275,7 +3305,7 @@ export default function App() {
                   setItemsCotizados((prev) =>
                     prev.map((x) =>
                       x.id === modalEditarItem.id
-                        ? { ...x, sup: modalEditarItem.sup, descExtra: modalEditarItem.descExtra }
+                        ? { ...x, sup: parseNum(modalEditarItem.sup), descExtra: parseNum(modalEditarItem.descExtra) }
                         : x
                     )
                   );
@@ -3291,7 +3321,7 @@ export default function App() {
         </div>
       )}
 
-      {/* MODAL EDITAR RUBRO EN MATRIZ (DOBLE CLIC EN TABLA — CON PRECIO RECOMENDADO MATRIZ) */}
+      {/* MODAL EDITAR RUBRO EN MATRIZ (DOBLE CLIC EN TABLA — FILAS VERTICALES + RECOMENDADO A LA DERECHA) */}
       {modalEditarRubroMatriz && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 print:hidden">
           <div className="bg-white rounded-2xl max-w-xl w-full p-5 space-y-4 shadow-2xl text-xs">
@@ -3304,75 +3334,143 @@ export default function App() {
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <label className="space-y-1">
-                <span className="font-bold">1. Honorario Mínimo (U.I.):</span>
-                <input
-                  type="number"
-                  value={modalEditarRubroMatriz.minUI}
-                  onChange={(e) =>
-                    setModalEditarRubroMatriz((p) => ({ ...p, minUI: e.target.value }))
-                  }
-                  className="w-full rounded-lg border px-3 py-1.5 font-bold"
-                />
-                <div className="text-[11px] text-slate-500">
-                  = $ UYU {(parseNum(modalEditarRubroMatriz.minUI) * cotizaciones.ui).toLocaleString('es-UY', { maximumFractionDigits: 2 })}
+            <div className="space-y-3">
+              {/* Fila: Honorario Mínimo */}
+              <div className="grid grid-cols-12 gap-3 items-center">
+                <div className="col-span-7 space-y-1">
+                  <span className="font-bold text-slate-800 block">Honorario Mínimo</span>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={modalEditarRubroMatriz.minUI}
+                      onChange={(e) =>
+                        setModalEditarRubroMatriz((p) => ({
+                          ...p,
+                          minUI: e.target.value.replace(/[^0-9.,]/g, '')
+                        }))
+                      }
+                      className="w-full rounded-lg border border-slate-300 pl-3 pr-12 py-1.5 font-bold"
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500">
+                      U.I.
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    = $ UYU {(parseNum(modalEditarRubroMatriz.minUI) * cotizaciones.ui).toLocaleString('es-UY', { maximumFractionDigits: 0 })}
+                  </div>
                 </div>
-              </label>
+                <div className="col-span-5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-right">
+                  <div className="text-[10px] font-bold uppercase text-slate-400">Recomendado</div>
+                  <div className="font-extrabold text-slate-900">
+                    {modalEditarRubroMatriz.oficialRef?.minUI ?? 0} U.I.
+                  </div>
+                  <div className="text-[10px] text-slate-500">
+                    $ UYU {((modalEditarRubroMatriz.oficialRef?.minUI ?? 0) * cotizaciones.ui).toLocaleString('es-UY', { maximumFractionDigits: 0 })}
+                  </div>
+                </div>
+              </div>
 
               {!modalEditarRubroMatriz.esObra ? (
-                <label className="space-y-1">
-                  <span className="font-bold">2. Unitario por m² (U.I./m²):</span>
-                  <input
-                    type="number"
-                    step="0.5"
-                    value={modalEditarRubroMatriz.unitUI}
-                    onChange={(e) =>
-                      setModalEditarRubroMatriz((p) => ({ ...p, unitUI: e.target.value }))
-                    }
-                    className="w-full rounded-lg border px-3 py-1.5 font-bold"
-                  />
-                  <div className="text-[11px] text-slate-500">
-                    = $ UYU {(parseNum(modalEditarRubroMatriz.unitUI) * cotizaciones.ui).toLocaleString('es-UY', { maximumFractionDigits: 2 })}/m²
+                /* Fila: Unitario por m² */
+                <div className="grid grid-cols-12 gap-3 items-center pt-2 border-t border-slate-100">
+                  <div className="col-span-7 space-y-1">
+                    <span className="font-bold text-slate-800 block">Unitario por m²</span>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={modalEditarRubroMatriz.unitUI}
+                        onChange={(e) =>
+                          setModalEditarRubroMatriz((p) => ({
+                            ...p,
+                            unitUI: e.target.value.replace(/[^0-9.,]/g, '')
+                          }))
+                        }
+                        className="w-full rounded-lg border border-slate-300 pl-3 pr-16 py-1.5 font-bold"
+                      />
+                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500">
+                        U.I./m²
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      = $ UYU {(parseNum(modalEditarRubroMatriz.unitUI) * cotizaciones.ui).toLocaleString('es-UY', { maximumFractionDigits: 2 })}/m²
+                    </div>
                   </div>
-                </label>
+                  <div className="col-span-5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-right">
+                    <div className="text-[10px] font-bold uppercase text-slate-400">Recomendado</div>
+                    <div className="font-extrabold text-slate-900">
+                      {modalEditarRubroMatriz.oficialRef?.unitUI ?? 0} U.I./m²
+                    </div>
+                    <div className="text-[10px] text-slate-500">
+                      $ UYU {((modalEditarRubroMatriz.oficialRef?.unitUI ?? 0) * cotizaciones.ui).toLocaleString('es-UY', { maximumFractionDigits: 2 })}/m²
+                    </div>
+                  </div>
+                </div>
               ) : (
                 <>
-                  <label className="space-y-1">
-                    <span className="font-bold">2. Costo de Obra (USD/m²):</span>
-                    <input
-                      type="number"
-                      value={modalEditarRubroMatriz.costoObraUsdM2}
-                      onChange={(e) =>
-                        setModalEditarRubroMatriz((p) => ({ ...p, costoObraUsdM2: e.target.value }))
-                      }
-                      className="w-full rounded-lg border px-3 py-1.5 font-bold"
-                    />
-                  </label>
-                  <label className="space-y-1 col-span-2">
-                    <span className="font-bold">3. % Honorarios para las 4 tareas:</span>
-                    <input
-                      type="number"
-                      step="0.1"
-                      value={modalEditarRubroMatriz.pctHonObra}
-                      onChange={(e) =>
-                        setModalEditarRubroMatriz((p) => ({ ...p, pctHonObra: e.target.value }))
-                      }
-                      className="w-full rounded-lg border px-3 py-1.5 font-bold"
-                    />
-                  </label>
+                  {/* Fila: Costo de Obra */}
+                  <div className="grid grid-cols-12 gap-3 items-center pt-2 border-t border-slate-100">
+                    <div className="col-span-7 space-y-1">
+                      <span className="font-bold text-slate-800 block">Costo de Obra</span>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={modalEditarRubroMatriz.costoObraUsdM2}
+                          onChange={(e) =>
+                            setModalEditarRubroMatriz((p) => ({
+                              ...p,
+                              costoObraUsdM2: e.target.value.replace(/[^0-9.,]/g, '')
+                            }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 pl-3 pr-20 py-1.5 font-bold"
+                        />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500">
+                          USD/m²
+                        </span>
+                      </div>
+                    </div>
+                    <div className="col-span-5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-right">
+                      <div className="text-[10px] font-bold uppercase text-slate-400">Recomendado</div>
+                      <div className="font-extrabold text-slate-900">
+                        USD {modalEditarRubroMatriz.oficialRef?.costoObraUsdM2 ?? 0}/m²
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Fila: Porcentaje de Honorarios para las 4 tareas */}
+                  <div className="grid grid-cols-12 gap-3 items-center pt-2 border-t border-slate-100">
+                    <div className="col-span-7 space-y-1">
+                      <span className="font-bold text-slate-800 block">Honorarios para las 4 tareas</span>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={modalEditarRubroMatriz.pctHonObra}
+                          onChange={(e) =>
+                            setModalEditarRubroMatriz((p) => ({
+                              ...p,
+                              pctHonObra: e.target.value.replace(/[^0-9.,]/g, '')
+                            }))
+                          }
+                          className="w-full rounded-lg border border-slate-300 pl-3 pr-10 py-1.5 font-bold"
+                        />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500">
+                          %
+                        </span>
+                      </div>
+                    </div>
+                    <div className="col-span-5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-right">
+                      <div className="text-[10px] font-bold uppercase text-slate-400">Recomendado</div>
+                      <div className="font-extrabold text-slate-900">
+                        {modalEditarRubroMatriz.oficialRef?.pctHonObra ?? 0} %
+                      </div>
+                    </div>
+                  </div>
                 </>
               )}
             </div>
-
-            {modalEditarRubroMatriz.oficialRef && (
-              <div className="p-3 rounded-xl bg-slate-100 border border-slate-300 text-slate-800 font-bold text-[11px]">
-                RECOMENDADO MATRIZ OFICIAL → Mínimo: {modalEditarRubroMatriz.oficialRef.minUI} U.I. ($ {(modalEditarRubroMatriz.oficialRef.minUI * cotizaciones.ui).toLocaleString('es-UY', { maximumFractionDigits: 0 })})
-                {modalEditarRubroMatriz.esObra
-                  ? ` | Obra: USD ${modalEditarRubroMatriz.oficialRef.costoObraUsdM2}/m² | Hon.: ${modalEditarRubroMatriz.oficialRef.pctHonObra}%`
-                  : ` | Unitario: ${modalEditarRubroMatriz.oficialRef.unitUI} UI/m²`}
-              </div>
-            )}
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t">
               {modalEditarRubroMatriz.esAjustadoLocal && (
@@ -3544,31 +3642,20 @@ export default function App() {
                 </>
               )}
             </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t">
-              <button type="button" onClick={() => setModalNuevoRubroOpen(false)} className="px-3 py-1.5 rounded-lg border">
-                Cancelar
-              </button>
-              <button type="submit" className="px-4 py-1.5 rounded-lg bg-slate-900 text-white font-bold">
-                {isAdminSession ? 'Oficializar en Matriz' : 'Guardar y Enviar a Autorización'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* MODAL EDITAR DESCRIPCIÓN DE PROYECTO Y SECCIÓN 4 COMPLETA DEL PDF */}
+      {/* MODAL EDITAR DESCRIPCIÓN DE PROYECTO Y SECCIÓN 4 ANTES DE IMPRIMIR PDF */}
       {modalEditarDescripOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 print:hidden">
           <div className="bg-white rounded-2xl max-w-3xl w-full p-5 space-y-3 shadow-xl text-xs max-h-[88vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b pb-2">
-              <h3 className="font-extrabold text-sm uppercase">Editor Integral de Descripción y Sección 4 del PDF</h3>
+              <h3 className="font-extrabold text-sm uppercase">
+                Revisar Descripción y Notas antes de Imprimir PDF
+              </h3>
               <button type="button" onClick={() => setModalEditarDescripOpen(false)}>
                 <X className="w-5 h-5" />
               </button>
             </div>
             <label className="block space-y-1">
-              <span className="font-bold text-slate-700">1. Descripción de Proyecto:</span>
+              <span className="font-bold text-slate-700">Descripción de Proyecto:</span>
               <textarea
                 rows={3}
                 value={descProyecto}
@@ -3578,7 +3665,7 @@ export default function App() {
             </label>
             <div className="flex items-center justify-between">
               <span className="font-bold text-slate-700">
-                2. Texto Completo Sección 4 en PDF (los títulos entre [CORCHETES] salen destacados):
+                Texto Completo Sección 4 en PDF (los títulos entre [CORCHETES] salen destacados):
               </span>
               <button
                 type="button"
@@ -3594,13 +3681,24 @@ export default function App() {
               onChange={(e) => setTextoSeccion4Personalizado(e.target.value)}
               className="w-full rounded-lg border border-slate-300 p-2.5 font-mono text-[11px]"
             />
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 pt-2 border-t">
               <button
                 type="button"
                 onClick={() => setModalEditarDescripOpen(false)}
-                className="px-4 py-2 rounded-xl bg-slate-900 text-white font-bold"
+                className="px-4 py-2 rounded-xl border border-slate-300 bg-white font-bold text-slate-700"
               >
-                Guardar Textos
+                Cerrar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setModalEditarDescripOpen(false);
+                  setTimeout(() => window.print(), 120);
+                }}
+                className="px-5 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 text-white font-extrabold inline-flex items-center gap-2 shadow-sm"
+              >
+                <Printer className="w-4 h-4" />
+                <span>IMPRIMIR PDF</span>
               </button>
             </div>
           </div>
