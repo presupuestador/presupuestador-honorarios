@@ -234,9 +234,81 @@ function parseNum(v) {
   return Number(s.replace(',', '.')) || 0;
 }
 
+function fmtNum(v, decimals = 0) {
+  const n = parseNum(v);
+  return n.toLocaleString('es-UY', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals
+  });
+}
+
 function fmtPct(v) {
-  const r = Math.round((Number(v) || 0) * 10) / 10;
-  return Math.abs(r - Math.trunc(r)) < 0.05 ? `${Math.trunc(r)}%` : `${r.toFixed(1)}%`;
+  const n = parseNum(v);
+  return `${n.toLocaleString('es-UY', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1
+  })}%`;
+}
+
+// Input numérico minimalista: muestra separador de miles (y decimales con coma) con la unidad pegada al número
+function NumericInput({
+  value,
+  onChange,
+  onEnter,
+  unit = '',
+  decimals = 0,
+  placeholder = '0',
+  className = '',
+  inputClassName = '',
+  unitClassName = ''
+}) {
+  const [focused, setFocused] = useState(false);
+  const [rawText, setRawText] = useState('');
+
+  const displayValue = focused
+    ? rawText
+    : value === '' || value === null || value === undefined
+    ? ''
+    : fmtNum(value, decimals);
+
+  return (
+    <div
+      className={`flex items-center rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 transition focus-within:border-neutral-900 focus-within:ring-1 focus-within:ring-neutral-900/10 ${className}`}
+    >
+      <input
+        type="text"
+        inputMode="decimal"
+        value={displayValue}
+        placeholder={placeholder}
+        onFocus={() => {
+          setFocused(true);
+          const strVal =
+            value === '' || value === null || value === undefined
+              ? ''
+              : String(parseNum(value)).replace('.', ',');
+          setRawText(strVal);
+        }}
+        onBlur={() => setFocused(false)}
+        onChange={(e) => {
+          const limpio = e.target.value.replace(/[^0-9.,]/g, '');
+          setRawText(limpio);
+          onChange(limpio === '' ? '' : parseNum(limpio));
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && onEnter) {
+            e.preventDefault();
+            onEnter();
+          }
+        }}
+        className={`w-full min-w-0 bg-transparent text-right font-medium text-neutral-900 tabular-nums focus:outline-none placeholder:text-neutral-300 ${inputClassName}`}
+      />
+      {unit && (
+        <span className={`ml-1 text-[11px] font-medium text-neutral-400 shrink-0 select-none ${unitClassName}`}>
+          {unit}
+        </span>
+      )}
+    </div>
+  );
 }
 
 function obtenerTituloProfesional(textoNombres) {
@@ -1218,18 +1290,18 @@ export default function App() {
     if (tieneObra) {
       txt += '• De existir una diferencia importante entre el costo estimado y el costo real cotizado por las empresas, a solicitud del cliente se pueden recalcular los honorarios para asimilarlos a los precios obtenidos para la realización de la obra, incluso considerando la realización de la obra en etapas.\n\n';
       txt += `[DESCRIPCIÓN DE PROYECTO]\n${descProyecto || INITIAL_DESCRIPCION_PROYECTO}\n\n`;
-      txt += `[DESCRIPCIÓN DE ETAPAS (Porcentajes sobre Costo de Obra: Total ${pTot.toFixed(1)}%)]\n`;
+      txt += `[DESCRIPCIÓN DE ETAPAS (Porcentajes sobre Costo de Obra: Total ${fmtPct(pTot)})]\n`;
       if (etapasActivas.e1) {
-        txt += `[${p1.toFixed(1)}%  Anteproyecto (Tiempo estimado: 15 días)]\nSe realizará una propuesta arquitectónica de acuerdo a las afectaciones normativas vigentes. Se entregarán planos a escala 1/100 en formato papel y digital PDF. Incluye fachadas, cortes y plantas (no incluye perspectivas). Esta etapa no incluye el relevamiento ni digitalización de lo existente.\n`;
+        txt += `[${fmtPct(p1)}  Anteproyecto (Tiempo estimado: 15 días)]\nSe realizará una propuesta arquitectónica de acuerdo a las afectaciones normativas vigentes. Se entregarán planos a escala 1/100 en formato papel y digital PDF. Incluye fachadas, cortes y plantas (no incluye perspectivas). Esta etapa no incluye el relevamiento ni digitalización de lo existente.\n`;
       }
       if (etapasActivas.e3) {
-        txt += `[${p3.toFixed(1)}%  Proyecto Ejecutivo (Tiempo estimado: 30 días)]\nConsiste en la confección de los recaudos necesarios para la realización y cotización de la obra: Memoria constructiva, Planos generales, Albañilería esc. 1:50, Sanitarias esc. 1:50, Anteproyecto Eléctricas esc. 1:50 y Planillas de carpinterías, cocina y baños esc. 1:20.\n`;
+        txt += `[${fmtPct(p3)}  Proyecto Ejecutivo (Tiempo estimado: 30 días)]\nConsiste en la confección de los recaudos necesarios para la realización y cotización de la obra: Memoria constructiva, Planos generales, Albañilería esc. 1:50, Sanitarias esc. 1:50, Anteproyecto Eléctricas esc. 1:50 y Planillas de carpinterías, cocina y baños esc. 1:20.\n`;
       }
       if (etapasActivas.e2) {
-        txt += `[${p2.toFixed(1)}%  Permiso ante organismos (Tiempo estimado: presentación 15 días)]\nIncluye presentación y seguimiento del permiso de construcción ante organismos públicos: Planos Municipales, planos BPS, formularios, Albañilería esc. 1:100 e Instalaciones Sanitarias esc. 1:100.\n`;
+        txt += `[${fmtPct(p2)}  Permiso ante organismos (Tiempo estimado: presentación 15 días)]\nIncluye presentación y seguimiento del permiso de construcción ante organismos públicos: Planos Municipales, planos BPS, formularios, Albañilería esc. 1:100 e Instalaciones Sanitarias esc. 1:100.\n`;
       }
       if (etapasActivas.e4) {
-        txt += `[${p4.toFixed(1)}%  Dirección de Obra (Tiempo estimado: 3 meses de obra)]\nSeguimiento y control de ejecución de obra y ajustes de proyecto sobre variantes que puedan surgir. Se estima una (1) visita por semana a obra.\n`;
+        txt += `[${fmtPct(p4)}  Dirección de Obra (Tiempo estimado: 3 meses de obra)]\nSeguimiento y control de ejecución de obra y ajustes de proyecto sobre variantes que puedan surgir. Se estima una (1) visita por semana a obra.\n`;
       }
       txt += '\n[GASTOS EXTRAS Y NOTAS DE OBRA]\n• Gastos extras: Gestoría para tramitación en BPS, planos, timbres, perspectivas (USD 100 c/u), costos de organismos públicos, certificados notariales y asesores de estructura / hidráulico.\n• NOTA 1: En caso de actividad comercial no incluye habilitaciones de funcionamiento ni de bomberos.\n• NOTA 2: El titular deberá presentar Certificado Notarial y Tributos Municipales al día.\n';
     }
@@ -1584,51 +1656,7 @@ export default function App() {
   // ============================================================================
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center text-sm gap-2">
-        <Cloud className="w-5 h-5 animate-pulse text-slate-300" />
-        <span>Cargando Presupuestador de Honorarios...</span>
-      </div>
-    );
-  }
-
-  if (!currentAccount) {
-    return (
-      <AuthPortalHonorarios
-        fbUser={fbUser}
-        registeredUsers={registeredUsers}
-        claveMaestra={claveMaestra}
-        onRegisterLocal={(cuenta) => {
-          setRegisteredUsers((prev) => {
-            const next = prev.some((x) => x.id === cuenta.id)
-              ? prev.map((x) => (x.id === cuenta.id ? cuenta : x))
-              : [cuenta, ...prev];
-            try {
-              localStorage.setItem('hon_users_v1', JSON.stringify(next));
-            } catch {}
-            return next;
-          });
-        }}
-        onLoginSuccess={(cuenta, admin) => {
-          setCurrentAccount(cuenta);
-          setIsAdminSession(Boolean(admin));
-          mostrarToast(admin ? 'Sesión Administrador activa' : `Bienvenido, ${cuenta.nombre}`);
-        }}
-      />
-    );
-  }
-
-  const listaGastosCards = [
-    { key: 'municipal', num: 1, label: `Mun. ${gastos.municipal.intendencia.slice(0, 3)}`, monto: montosGastosUYU.municipal },
-    { key: 'bomberos', num: 2, label: 'Bomberos', monto: montosGastosUYU.bomberos },
-    { key: 'bps', num: 3, label: 'BPS', monto: montosGastosUYU.bps },
-    { key: 'planos', num: 4, label: 'Planos', monto: montosGastosUYU.planos },
-    { key: 'timbres', num: 5, label: 'Timbres', monto: montosGastosUYU.timbres },
-    { key: 'viaticos', num: 6, label: 'Viáticos', monto: montosGastosUYU.viaticos },
-    { key: 'asesores', num: 7, label: 'Asesores', monto: montosGastosUYU.asesores }
-  ];
-
-  return (
-    <div className="min-h-screen bg-slate-100 print:bg-white text-slate-900">
+    <div className="min-h-screen bg-[#FAFAFA] print:bg-white text-neutral-900 antialiased">
       <input
         ref={logoInputRef}
         type="file"
@@ -1656,19 +1684,19 @@ export default function App() {
       />
 
       {/* ====================================================================
-          BARRA SUPERIOR MONOCROMÁTICA CON LOGO CUADRADO FIJO Y COTIZACIONES
+          BARRA SUPERIOR MINIMALISTA CON LOGO CUADRADO FIJO Y COTIZACIONES
       ==================================================================== */}
-      <header className="bg-slate-950 text-white border-b border-slate-800 sticky top-0 z-30 print:hidden">
-        <div className="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+      <header className="bg-neutral-950 text-white border-b border-neutral-800/80 sticky top-0 z-30 print:hidden">
+        <div className="max-w-7xl mx-auto px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3.5">
             <button
               type="button"
               onClick={() => logoInputRef.current?.click()}
               title="Clic para cargar o cambiar el logo de tu estudio (queda guardado para todos los presupuestos)"
-              className={`group relative w-11 h-11 rounded-xl border flex items-center justify-center overflow-hidden shrink-0 transition ${
+              className={`group relative w-10 h-10 rounded-lg border flex items-center justify-center overflow-hidden shrink-0 transition ${
                 estudio.logoUrl
-                  ? 'bg-white border-slate-600'
-                  : 'bg-slate-900 hover:bg-slate-800 border-slate-700'
+                  ? 'bg-white border-neutral-700'
+                  : 'bg-neutral-900 hover:bg-neutral-800 border-neutral-800'
               }`}
             >
               {estudio.logoUrl ? (
@@ -1678,82 +1706,88 @@ export default function App() {
                     alt="Logo Estudio"
                     className="w-full h-full object-contain p-1"
                   />
-                  <span className="absolute inset-0 bg-slate-950/75 opacity-0 group-hover:opacity-100 text-[9px] font-bold text-white flex items-center justify-center transition">
+                  <span className="absolute inset-0 bg-neutral-950/75 opacity-0 group-hover:opacity-100 text-[9px] font-medium text-white flex items-center justify-center transition">
                     Cambiar
                   </span>
                 </>
               ) : (
-                <div className="flex flex-col items-center justify-center text-slate-300 group-hover:text-white">
+                <div className="flex flex-col items-center justify-center text-neutral-400 group-hover:text-white">
                   <Upload className="w-3.5 h-3.5" />
-                  <span className="text-[8px] font-bold uppercase tracking-wider mt-0.5">Logo</span>
+                  <span className="text-[8px] font-medium uppercase tracking-wider mt-0.5">Logo</span>
                 </div>
               )}
             </button>
             <div>
-              <h1 className="text-sm sm:text-base font-extrabold tracking-tight uppercase text-white">
+              <h1 className="text-sm font-semibold tracking-tight text-white">
                 Presupuestador de Honorarios de Arquitectura
               </h1>
-              <div className="flex items-center gap-2 text-[11px] text-slate-400">
+              <div className="flex items-center gap-2 text-[11px] text-neutral-400">
                 <span>{currentAccount.nombre}</span>
-                <span>•</span>
+                <span>·</span>
                 <span className="inline-flex items-center gap-1">
-                  {syncState === 'guardando' && <Cloud className="w-3 h-3 text-slate-300 animate-pulse" />}
-                  {syncState === 'sincronizado' && <CheckCircle2 className="w-3 h-3 text-slate-300" />}
-                  {syncState === 'error' && <AlertTriangle className="w-3 h-3 text-slate-400" />}
+                  {syncState === 'guardando' && <Cloud className="w-3 h-3 text-neutral-300 animate-pulse" />}
+                  {syncState === 'sincronizado' && <CheckCircle2 className="w-3 h-3 text-neutral-400" />}
+                  {syncState === 'error' && <AlertTriangle className="w-3 h-3 text-neutral-400" />}
                   {syncState === 'guardando' ? 'Guardando...' : 'Sincronizado'}
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5">
-            <label className="flex items-center gap-1">
-              <span className="text-slate-400 font-semibold">U.I.: $</span>
-              <input
-                type="number"
-                step="0.0001"
+          <div className="flex flex-wrap items-center gap-2 text-[11px] bg-neutral-900/90 border border-neutral-800 rounded-lg px-3 py-1">
+            <div className="flex items-center gap-1.5">
+              <span className="text-neutral-400 font-medium">U.I.</span>
+              <NumericInput
                 value={cotizaciones.ui}
-                onChange={(e) =>
+                decimals={4}
+                unit="$"
+                onChange={(val) =>
                   guardarCatalogoEnNube(rubrosCatalogo, {
                     ...cotizaciones,
-                    ui: parseNum(e.target.value) || 6.7291
+                    ui: parseNum(val) || 6.7291
                   })
                 }
-                className="w-16 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-right font-bold text-slate-100"
+                className="!bg-neutral-950 !border-neutral-800 !px-2 !py-0.5 w-24"
+                inputClassName="!text-neutral-100 !text-[11px]"
+                unitClassName="!text-neutral-500 !text-[10px]"
               />
-            </label>
-            <span className="text-slate-700">|</span>
-            <label className="flex items-center gap-1">
-              <span className="text-slate-400 font-semibold">USD BROU: $</span>
-              <input
-                type="number"
-                step="0.1"
+            </div>
+            <span className="text-neutral-800">|</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-neutral-400 font-medium">USD BROU</span>
+              <NumericInput
                 value={cotizaciones.usdBrou}
-                onChange={(e) =>
+                decimals={2}
+                unit="$"
+                onChange={(val) =>
                   guardarCatalogoEnNube(rubrosCatalogo, {
                     ...cotizaciones,
-                    usdBrou: parseNum(e.target.value) || 42.7
+                    usdBrou: parseNum(val) || 42.7
                   })
                 }
-                className="w-14 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-right font-bold text-slate-100"
+                className="!bg-neutral-950 !border-neutral-800 !px-2 !py-0.5 w-20"
+                inputClassName="!text-neutral-100 !text-[11px]"
+                unitClassName="!text-neutral-500 !text-[10px]"
               />
-            </label>
-            <span className="text-slate-700">|</span>
-            <label className="flex items-center gap-1">
-              <span className="text-slate-400 font-semibold">U.R.: $</span>
-              <input
-                type="number"
-                step="1"
+            </div>
+            <span className="text-neutral-800">|</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-neutral-400 font-medium">U.R.</span>
+              <NumericInput
                 value={cotizaciones.ur}
-                onChange={(e) =>
+                decimals={0}
+                unit="$"
+                onChange={(val) =>
                   guardarCatalogoEnNube(rubrosCatalogo, {
                     ...cotizaciones,
-                    ur: parseNum(e.target.value) || 1950
+                    ur: parseNum(val) || 1950
                   })
                 }
-                className="w-16 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-right font-bold text-slate-100"
+                className="!bg-neutral-950 !border-neutral-800 !px-2 !py-0.5 w-20"
+                inputClassName="!text-neutral-100 !text-[11px]"
+                unitClassName="!text-neutral-500 !text-[10px]"
               />
-            </label>
+            </div>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -1761,10 +1795,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setVistaAdminOpen((v) => !v)}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border transition ${
                   vistaAdminOpen
-                    ? 'bg-white text-slate-950 border-white'
-                    : 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700'
+                    ? 'bg-white text-neutral-950 border-white'
+                    : 'bg-neutral-900 hover:bg-neutral-800 text-neutral-200 border-neutral-800'
                 }`}
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
@@ -1774,9 +1808,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => setModalMisPropuestasOpen(true)}
-              className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold inline-flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-neutral-200 text-xs font-medium inline-flex items-center gap-1.5 transition"
             >
-              <FolderOpen className="w-3.5 h-3.5 text-slate-300" />
+              <FolderOpen className="w-3.5 h-3.5 text-neutral-400" />
               <span>Mis Presupuestos ({propuestasCloud.length})</span>
             </button>
             <button
@@ -1785,7 +1819,7 @@ export default function App() {
                 setCurrentAccount(null);
                 setIsAdminSession(false);
               }}
-              className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white text-xs font-semibold inline-flex items-center gap-1"
+              className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-800 text-neutral-400 hover:text-white text-xs font-medium inline-flex items-center gap-1 transition"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Salir</span>
@@ -1797,15 +1831,15 @@ export default function App() {
       {/* ====================================================================
           CONTENIDO INTERACTIVO EN PANTALLA
       ==================================================================== */}
-      <main className="max-w-7xl mx-auto px-4 py-3.5 space-y-3.5 print:hidden">
+      <main className="max-w-7xl mx-auto px-5 py-5 space-y-4 print:hidden">
         {isAdminSession && vistaAdminOpen && (
-          <section className="bg-white border-2 border-slate-800 rounded-2xl p-4 space-y-3 shadow-sm text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+          <section className="bg-white border border-neutral-900 rounded-xl p-4 space-y-3 shadow-sm text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 pb-2.5">
               <div>
-                <h2 className="font-extrabold text-sm text-slate-900 uppercase">
+                <h2 className="font-semibold text-sm text-neutral-900">
                   Panel de Autorización de Rubros y Tarifas — Matriz Nube
                 </h2>
-                <p className="text-[11px] text-slate-600">
+                <p className="text-[11px] text-neutral-500">
                   Los rubros nuevos o modificados por arquitectos quedan privados con marca <strong>(*)</strong> hasta que los oficialices aquí para todos.
                 </p>
               </div>
@@ -1813,7 +1847,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => excelInputRef.current?.click()}
-                  className="px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold inline-flex items-center gap-1.5"
+                  className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white font-medium inline-flex items-center gap-1.5"
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5" />
                   <span>Cargar Excel Matriz</span>
@@ -1821,7 +1855,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setVistaAdminOpen(false)}
-                  className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white font-bold text-slate-700"
+                  className="px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white font-medium text-neutral-700 hover:bg-neutral-50"
                 >
                   Cerrar
                 </button>
@@ -1829,37 +1863,37 @@ export default function App() {
             </div>
 
             {propuestasMatriz.filter((p) => p.status === 'PENDIENTE').length === 0 ? (
-              <div className="text-slate-500 py-2">
+              <div className="text-neutral-400 py-2">
                 No hay cambios ni rubros nuevos pendientes de autorización.
               </div>
             ) : (
-              <div className="divide-y divide-slate-200 bg-slate-50 rounded-xl border border-slate-200">
+              <div className="divide-y divide-neutral-200 bg-neutral-50/70 rounded-lg border border-neutral-200">
                 {propuestasMatriz
                   .filter((p) => p.status === 'PENDIENTE')
                   .map((prop) => (
                     <div key={prop.id} className="p-3 flex flex-wrap items-center justify-between gap-3">
                       <div className="space-y-0.5">
-                        <div className="font-extrabold text-slate-900">
-                          <span className="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] mr-1.5">
+                        <div className="font-semibold text-neutral-900">
+                          <span className="px-1.5 py-0.5 rounded bg-neutral-900 text-white text-[10px] mr-1.5">
                             {prop.tipo === 'NUEVO' ? 'RUBRO NUEVO' : 'AJUSTE TARIFA'}
                           </span>
                           {prop.nombreRubro}
                         </div>
-                        <div className="text-slate-600">
-                          Enviado por: <strong>{prop.arquitecto}</strong> ({prop.email})
+                        <div className="text-neutral-500">
+                          Enviado por: <strong className="text-neutral-800">{prop.arquitecto}</strong> ({prop.email})
                         </div>
                         {prop.tipo === 'AJUSTE' && prop.valoresNuevos && (
-                          <div className="text-[11px] text-slate-700">
-                            Propuesto: Mín. <strong>{prop.valoresNuevos.minUI} U.I.</strong>
+                          <div className="text-[11px] text-neutral-700 tabular-nums">
+                            Propuesto: Mín. <strong>{fmtNum(prop.valoresNuevos.minUI)} U.I.</strong>
                             {prop.esObra
-                              ? ` · Obra USD ${prop.valoresNuevos.costoObraUsdM2}/m² · Hon. ${prop.valoresNuevos.pctHonObra}%`
-                              : ` · Unit. ${prop.valoresNuevos.unitUI} U.I./m²`}
+                              ? ` · Obra ${fmtNum(prop.valoresNuevos.costoObraUsdM2)} USD/m² · Hon. ${fmtPct(prop.valoresNuevos.pctHonObra)}`
+                              : ` · Unit. ${fmtNum(prop.valoresNuevos.unitUI, 1)} U.I./m²`}
                             {prop.valoresOficiales && (
-                              <span className="text-slate-500 ml-2">
-                                (Oficial: Mín. {prop.valoresOficiales.minUI} U.I.
+                              <span className="text-neutral-400 ml-2">
+                                (Oficial: Mín. {fmtNum(prop.valoresOficiales.minUI)} U.I.
                                 {prop.esObra
-                                  ? ` · USD ${prop.valoresOficiales.costoObraUsdM2}/m² · ${prop.valoresOficiales.pctHonObra}%`
-                                  : ` · ${prop.valoresOficiales.unitUI} U.I./m²`}
+                                  ? ` · ${fmtNum(prop.valoresOficiales.costoObraUsdM2)} USD/m² · ${fmtPct(prop.valoresOficiales.pctHonObra)}`
+                                  : ` · ${fmtNum(prop.valoresOficiales.unitUI, 1)} U.I./m²`}
                                 )
                               </span>
                             )}
@@ -1870,14 +1904,14 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => aprobarPropuestaMatrizAdmin(prop)}
-                          className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold"
+                          className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white font-medium"
                         >
                           Oficializar para todos
                         </button>
                         <button
                           type="button"
                           onClick={() => mantenerPrivadoPropuestaAdmin(prop)}
-                          className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold"
+                          className="px-3 py-1.5 rounded-lg border border-neutral-200 bg-white text-neutral-700 font-medium hover:bg-neutral-50"
                         >
                           Dejar solo al usuario
                         </button>
@@ -1890,85 +1924,85 @@ export default function App() {
         )}
 
         {/* BLOQUE 1: DATOS CLIENTE Y DATOS PARA PRESUPUESTO PDF */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2.5">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 text-xs">
-            <div className="lg:col-span-6 space-y-2">
-              <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+        <section className="bg-white rounded-xl border border-neutral-200/80 p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs">
+            <div className="lg:col-span-6 space-y-2.5">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-neutral-400">
                 Datos del Cliente / Obra
               </div>
               <div className="grid grid-cols-12 items-center gap-2">
-                <label className="col-span-4 font-bold text-slate-700 uppercase">Nombre Cliente:</label>
+                <label className="col-span-4 font-medium text-neutral-500">Nombre Cliente</label>
                 <input
                   value={cliente.nombre}
                   onChange={(e) => setCliente({ ...cliente, nombre: e.target.value })}
                   placeholder="Nombre del cliente"
-                  className="col-span-8 rounded-lg border border-slate-300 px-3 py-1.5 font-semibold"
+                  className="col-span-8 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 font-medium text-neutral-900 placeholder:text-neutral-300 focus:outline-none focus:border-neutral-900"
                 />
               </div>
               <div className="grid grid-cols-12 items-center gap-2">
-                <label className="col-span-4 font-bold text-slate-700 uppercase">Ubicación:</label>
+                <label className="col-span-4 font-medium text-neutral-500">Ubicación</label>
                 <input
                   value={cliente.ubicacion}
                   onChange={(e) => setCliente({ ...cliente, ubicacion: e.target.value })}
                   placeholder="Dirección de la obra / inmueble"
-                  className="col-span-8 rounded-lg border border-slate-300 px-3 py-1.5"
+                  className="col-span-8 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-neutral-900 placeholder:text-neutral-300 focus:outline-none focus:border-neutral-900"
                 />
               </div>
               <div className="grid grid-cols-12 items-center gap-2">
-                <label className="col-span-4 font-bold text-slate-700 uppercase">Padrón / N° Pres.:</label>
+                <label className="col-span-4 font-medium text-neutral-500">Padrón / N° Pres.</label>
                 <input
                   value={cliente.padron}
                   onChange={(e) => setCliente({ ...cliente, padron: e.target.value })}
                   placeholder="N° Padrón"
-                  className="col-span-4 rounded-lg border border-slate-300 px-3 py-1.5"
+                  className="col-span-4 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-neutral-900 placeholder:text-neutral-300 focus:outline-none focus:border-neutral-900"
                 />
                 <input
                   value={numeroPresupuesto}
                   onChange={(e) => setNumeroPresupuesto(e.target.value)}
                   placeholder="N° Presupuesto"
-                  className="col-span-4 rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-slate-600"
+                  className="col-span-4 rounded-lg border border-neutral-200 bg-neutral-50/70 px-3 py-1.5 font-mono text-neutral-600 focus:outline-none focus:border-neutral-900 focus:bg-white"
                 />
               </div>
             </div>
 
-            <div className="lg:col-span-6 space-y-2">
+            <div className="lg:col-span-6 space-y-2.5 lg:border-l lg:border-neutral-100 lg:pl-6">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-neutral-400">
                   Para presupuesto PDF
                 </span>
                 <button
                   type="button"
                   onClick={() => setModalNuevoRubroOpen(true)}
-                  className="px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 font-bold text-slate-800 text-[11px]"
+                  className="px-2.5 py-1 rounded-lg border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 font-medium text-neutral-700 text-[11px] transition"
                 >
                   + Nuevo Rubro
                 </button>
               </div>
               <div className="grid grid-cols-12 items-center gap-2">
-                <label className="col-span-4 font-bold text-slate-700 uppercase">Nombre:</label>
+                <label className="col-span-4 font-medium text-neutral-500">Nombre</label>
                 <input
                   value={estudio.arquitectoFirma}
                   onChange={(e) => actualizarPerfilEstudio({ arquitectoFirma: e.target.value })}
                   placeholder="Nombre del profesional o estudio"
-                  className="col-span-8 rounded-lg border border-slate-300 px-3 py-1.5 font-semibold"
+                  className="col-span-8 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 font-medium text-neutral-900 placeholder:text-neutral-300 focus:outline-none focus:border-neutral-900"
                 />
               </div>
               <div className="grid grid-cols-12 items-center gap-2">
-                <label className="col-span-4 font-bold text-slate-700 uppercase">Cuenta Banco:</label>
+                <label className="col-span-4 font-medium text-neutral-500">Cuenta Banco</label>
                 <input
                   value={estudio.cuentaBanco}
                   onChange={(e) => actualizarPerfilEstudio({ cuentaBanco: e.target.value })}
                   placeholder="Ej: BROU CA 000000000-00000"
-                  className="col-span-8 rounded-lg border border-slate-300 px-3 py-1.5"
+                  className="col-span-8 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-neutral-900 placeholder:text-neutral-300 focus:outline-none focus:border-neutral-900"
                 />
               </div>
               <div className="grid grid-cols-12 items-center gap-2">
-                <label className="col-span-4 font-bold text-slate-700 uppercase">WhatsApp:</label>
+                <label className="col-span-4 font-medium text-neutral-500">WhatsApp</label>
                 <input
                   value={estudio.whatsapp}
                   onChange={(e) => actualizarPerfilEstudio({ whatsapp: e.target.value })}
                   placeholder="Ej: 099 000 000"
-                  className="col-span-8 rounded-lg border border-slate-300 px-3 py-1.5"
+                  className="col-span-8 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-neutral-900 placeholder:text-neutral-300 focus:outline-none focus:border-neutral-900"
                 />
               </div>
             </div>
@@ -1976,20 +2010,19 @@ export default function App() {
         </section>
 
         {/* BLOQUE 2: INGRESAR PRESUPUESTO Y TABLA DE RUBROS COTIZADOS */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-3">
+        <section className="bg-white rounded-xl border border-neutral-200/80 p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
-              Ingresar Presupuesto ({rubrosEfectivos.length} rubros disponibles — doble clic en la tabla para editar el rubro y ver el Recomendado Matriz)
+            <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-neutral-400">
+              Ingresar Presupuesto · {rubrosEfectivos.length} rubros disponibles (doble clic en la tabla para editar)
             </div>
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="font-bold text-slate-600 uppercase text-[10px] mr-1">Moneda:</span>
+            <div className="inline-flex items-center p-0.5 rounded-lg bg-neutral-100 border border-neutral-200/70 text-[11px]">
               {['UYU', 'USD', 'UI'].map((m) => (
                 <label
                   key={m}
-                  className={`px-2.5 py-1 rounded-lg border cursor-pointer font-bold transition ${
+                  className={`px-2.5 py-1 rounded-md cursor-pointer font-medium transition ${
                     monedaPdf === m
-                      ? 'bg-slate-900 text-white border-slate-900'
-                      : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
+                      ? 'bg-neutral-950 text-white shadow-xs'
+                      : 'text-neutral-500 hover:text-neutral-900'
                   }`}
                 >
                   <input
@@ -2005,11 +2038,13 @@ export default function App() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end text-xs">
             <div className="md:col-span-5 relative">
-              <label className="text-[10px] font-bold uppercase text-slate-500">Rubro de Honorarios</label>
+              <label className="text-[10px] font-medium uppercase tracking-[0.06em] text-neutral-400">
+                Rubro de Honorarios
+              </label>
               <div className="relative mt-1">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-2.5" />
                 <input
                   value={busquedaRubro}
                   onFocus={() => setMostrarDropdownRubros(true)}
@@ -2052,11 +2087,11 @@ export default function App() {
                     }
                   }}
                   placeholder="Ej: obra nueva vivienda, cocina, bomberos, informes técnicos..."
-                  className="w-full pl-8 pr-3 py-2 rounded-lg border border-slate-300 font-semibold"
+                  className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-neutral-200 font-medium text-neutral-900 placeholder:text-neutral-300 focus:outline-none focus:border-neutral-900"
                 />
               </div>
               {mostrarDropdownRubros && rubrosFiltradosBuscador.length > 0 && (
-                <div className="absolute z-40 left-0 right-0 mt-1 bg-white border border-slate-300 rounded-xl shadow-xl max-h-60 overflow-y-auto divide-y">
+                <div className="absolute z-40 left-0 right-0 mt-1 bg-white border border-neutral-200 rounded-xl shadow-lg max-h-60 overflow-y-auto divide-y divide-neutral-100">
                   {rubrosFiltradosBuscador.map((r, idx) => {
                     const activo = idx === indiceRubroActivo;
                     return (
@@ -2075,17 +2110,17 @@ export default function App() {
                         }}
                         className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 transition ${
                           activo
-                            ? 'bg-slate-900 text-white'
-                            : 'bg-white text-slate-900 hover:bg-slate-100'
+                            ? 'bg-neutral-900 text-white'
+                            : 'bg-white text-neutral-800 hover:bg-neutral-50'
                         }`}
                       >
-                        <span className="font-semibold truncate">
+                        <span className="font-medium truncate">
                           {r.nombre} {r.esAjustadoLocal ? '(*)' : ''}
                         </span>
-                        <span className="text-[10px] opacity-75 shrink-0">
+                        <span className="text-[10px] opacity-70 shrink-0 tabular-nums">
                           {r.divide4Etapas
-                            ? `${r.pctHonObra}% · USD ${r.costoObraUsdM2}/m²`
-                            : `Mín. ${r.minUI} UI · ${r.unitUI} UI/m²`}
+                            ? `${fmtPct(r.pctHonObra)} · ${fmtNum(r.costoObraUsdM2)} USD/m²`
+                            : `Mín. ${fmtNum(r.minUI)} U.I. · ${fmtNum(r.unitUI, 1)} U.I./m²`}
                         </span>
                       </button>
                     );
@@ -2095,49 +2130,45 @@ export default function App() {
             </div>
 
             <div className="md:col-span-1">
-              <label className="text-[10px] font-bold uppercase text-slate-500">Sup. m²</label>
-              <input
-                type="text"
-                inputMode="decimal"
+              <label className="text-[10px] font-medium uppercase tracking-[0.06em] text-neutral-400">
+                Superficie
+              </label>
+              <NumericInput
                 value={supInput}
-                onChange={(e) => setSupInput(e.target.value.replace(/[^0-9.,]/g, ''))}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    agregarRubroALista();
-                  }
-                }}
+                decimals={0}
+                unit="m²"
                 placeholder="0"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-right font-bold"
+                onChange={(val) => setSupInput(val)}
+                onEnter={agregarRubroALista}
+                className="mt-1"
               />
             </div>
 
             <div className="md:col-span-1">
-              <label className="text-[10px] font-bold uppercase text-slate-500">Desc. Extra %</label>
-              <input
-                type="text"
-                inputMode="decimal"
+              <label className="text-[10px] font-medium uppercase tracking-[0.06em] text-neutral-400">
+                Desc. Extra
+              </label>
+              <NumericInput
                 value={descExtraInput}
-                onChange={(e) => setDescExtraInput(e.target.value.replace(/[^0-9.,]/g, ''))}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    agregarRubroALista();
-                  }
-                }}
-                placeholder="0"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-right font-bold"
+                decimals={1}
+                unit="%"
+                placeholder="0,0"
+                onChange={(val) => setDescExtraInput(val)}
+                onEnter={agregarRubroALista}
+                className="mt-1"
               />
             </div>
 
             <div className="md:col-span-2">
-              <label className="text-[10px] font-bold uppercase text-slate-500">Monto Trabajo</label>
-              <div className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-right font-extrabold text-slate-900">
+              <label className="text-[10px] font-medium uppercase tracking-[0.06em] text-neutral-400">
+                Monto Trabajo
+              </label>
+              <div className="mt-1 w-full rounded-lg border border-neutral-200/80 bg-neutral-50 px-3 py-1.5 text-right font-semibold text-neutral-900 tabular-nums">
                 {formatMoneda(previewMontoTrabajoUYU, monedaPdf, cotizaciones)}
               </div>
               {previewRecomendadoOficialUYU !== null && (
-                <div className="text-[10px] font-bold text-slate-600 text-right mt-0.5">
-                  Sugerido Matriz: {formatMoneda(previewRecomendadoOficialUYU, monedaPdf, cotizaciones)}
+                <div className="text-[10px] font-medium text-neutral-500 text-right mt-0.5 tabular-nums">
+                  Sugerido: {formatMoneda(previewRecomendadoOficialUYU, monedaPdf, cotizaciones)}
                 </div>
               )}
             </div>
@@ -2146,33 +2177,33 @@ export default function App() {
               <button
                 type="button"
                 onClick={agregarRubroALista}
-                className="w-full py-2 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-extrabold uppercase tracking-wide inline-flex items-center justify-center gap-1.5 shadow-sm"
+                className="w-full py-1.5 px-4 rounded-lg bg-neutral-950 hover:bg-neutral-800 text-white font-medium text-xs tracking-wide inline-flex items-center justify-center gap-1.5 transition"
               >
-                <Plus className="w-4 h-4" />
+                <Plus className="w-3.5 h-3.5" />
                 <span>Agregar Rubro</span>
               </button>
             </div>
           </div>
 
-          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+          <div className="overflow-x-auto border border-neutral-200/80 rounded-lg">
             <table className="w-full text-xs">
-              <thead className="bg-slate-900 text-white text-[10px] uppercase">
+              <thead className="bg-neutral-50 text-neutral-500 text-[10px] uppercase tracking-[0.06em] border-b border-neutral-200">
                 <tr>
-                  <th className="px-3 py-2 text-left w-10">N°</th>
-                  <th className="px-3 py-2 text-left">Rubro Ingresado (doble clic para editar)</th>
-                  <th className="px-3 py-2 text-right w-24">Sup. m²</th>
-                  <th className="px-3 py-2 text-center w-28">Criterio</th>
-                  <th className="px-3 py-2 text-center w-24">Desc. m²</th>
-                  <th className="px-3 py-2 text-center w-24">Desc. Extra</th>
-                  <th className="px-3 py-2 text-right w-36">Monto Cotizado</th>
-                  <th className="px-3 py-2 text-center w-20">Acciones</th>
+                  <th className="px-3 py-2.5 text-left font-semibold w-10">N°</th>
+                  <th className="px-3 py-2.5 text-left font-semibold">Rubro Ingresado (doble clic para editar)</th>
+                  <th className="px-3 py-2.5 text-right font-semibold w-24">Superficie</th>
+                  <th className="px-3 py-2.5 text-center font-semibold w-28">Criterio</th>
+                  <th className="px-3 py-2.5 text-center font-semibold w-24">Desc. m²</th>
+                  <th className="px-3 py-2.5 text-center font-semibold w-24">Desc. Extra</th>
+                  <th className="px-3 py-2.5 text-right font-semibold w-36">Monto Cotizado</th>
+                  <th className="px-3 py-2.5 text-center font-semibold w-20">Acciones</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-neutral-100">
                 {itemsCalculados.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-7 text-center text-slate-400">
-                      Todavía no hay rubros cargados. Buscá un rubro arriba y tocá <strong>+ Agregar Rubro</strong>.
+                    <td colSpan={8} className="py-8 text-center text-neutral-400">
+                      Todavía no hay rubros cargados. Buscá un rubro arriba y tocá <strong className="text-neutral-600">+ Agregar Rubro</strong>.
                     </td>
                   </tr>
                 ) : (
@@ -2207,43 +2238,43 @@ export default function App() {
                         });
                       }}
                       title="Doble clic para editar honorario mínimo / unitario de este rubro"
-                      className="hover:bg-slate-50 cursor-pointer"
+                      className="hover:bg-neutral-50/90 cursor-pointer transition-colors"
                     >
-                      <td className="px-3 py-2 font-bold text-slate-500">
+                      <td className="px-3 py-2.5 font-medium text-neutral-400 tabular-nums">
                         {String(idx + 1).padStart(2, '0')}
                       </td>
-                      <td className="px-3 py-2 font-semibold text-slate-900">
+                      <td className="px-3 py-2.5 font-medium text-neutral-900">
                         {it.rubro?.nombre}
                         {it.rubro?.esAjustadoLocal && (
-                          <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 font-extrabold">
+                          <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-700 font-medium border border-neutral-200">
                             (*) Sin autorizar
                           </span>
                         )}
                         {it.rubro?.divide4Etapas && (
-                          <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-700 font-bold">
+                          <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-500 font-medium">
                             4 Etapas
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-2 text-right font-medium">
-                        {it.sup ? `${Number(it.sup).toLocaleString('es-UY')} m²` : '—'}
+                      <td className="px-3 py-2.5 text-right font-medium text-neutral-700 tabular-nums">
+                        {it.sup ? `${fmtNum(it.sup)} m²` : '—'}
                       </td>
-                      <td className="px-3 py-2 text-center text-slate-600">{it.calc.criterioTexto}</td>
-                      <td className="px-3 py-2 text-center font-semibold text-slate-700">
+                      <td className="px-3 py-2.5 text-center text-neutral-500">{it.calc.criterioTexto}</td>
+                      <td className="px-3 py-2.5 text-center font-medium text-neutral-600 tabular-nums">
                         {it.calc.descM2 > 0.01 ? fmtPct(it.calc.descM2) : '—'}
                       </td>
-                      <td className="px-3 py-2 text-center font-semibold text-slate-700">
+                      <td className="px-3 py-2.5 text-center font-medium text-neutral-600 tabular-nums">
                         {Number(it.descExtra) > 0.01 ? fmtPct(it.descExtra) : '—'}
                       </td>
-                      <td className="px-3 py-2 text-right font-extrabold text-slate-900">
+                      <td className="px-3 py-2.5 text-right font-semibold text-neutral-950 tabular-nums">
                         {formatMoneda(it.calc.montoUYU, monedaPdf, cotizaciones)}
                         {it.calcOficial && (
-                          <div className="text-[10px] font-semibold text-slate-500">
+                          <div className="text-[10px] font-normal text-neutral-400">
                             Rec.: {formatMoneda(it.calcOficial.montoUYU, monedaPdf, cotizaciones)}
                           </div>
                         )}
                       </td>
-                      <td className="px-3 py-2 text-center whitespace-nowrap">
+                      <td className="px-3 py-2.5 text-center whitespace-nowrap">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -2255,7 +2286,7 @@ export default function App() {
                               descExtra: it.descExtra
                             });
                           }}
-                          className="p-1 text-slate-600 hover:bg-slate-200 rounded"
+                          className="p-1 text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100 rounded transition"
                           title="Editar m² / Desc."
                         >
                           <Edit3 className="w-3.5 h-3.5" />
@@ -2266,7 +2297,7 @@ export default function App() {
                             e.stopPropagation();
                             setItemsCotizados((prev) => prev.filter((x) => x.id !== it.id));
                           }}
-                          className="p-1 text-slate-500 hover:bg-slate-200 hover:text-slate-900 rounded ml-1"
+                          className="p-1 text-neutral-400 hover:text-neutral-900 hover:bg-neutral-100 rounded ml-1 transition"
                           title="Quitar renglón"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -2279,56 +2310,53 @@ export default function App() {
             </table>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center pt-1">
-            <div className="md:col-span-6 bg-slate-50 border border-slate-200 rounded-xl p-3">
-              <div className="text-[10px] font-bold uppercase text-slate-500">
-                Monto Estimado de Obra / Reforma (en USD)
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-stretch pt-1">
+            <div className="md:col-span-6 bg-neutral-50/80 border border-neutral-200/70 rounded-xl p-3.5 flex flex-col justify-center">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-neutral-400">
+                Monto Estimado de Obra / Reforma
               </div>
-              <div className="text-sm sm:text-base font-extrabold text-slate-900 mt-0.5">
+              <div className="text-sm sm:text-base font-semibold text-neutral-950 mt-1 tabular-nums">
                 {totalesHonorarios.montoEstimadoObraUSD > 0 ? (
                   <>
-                    USD{' '}
-                    {totalesHonorarios.montoEstimadoObraUSD.toLocaleString('es-UY', {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2
-                    })}{' '}
-                    <span className="text-xs font-semibold text-slate-500">
-                      (Equiv. $ UYU {Math.round(totalesHonorarios.montoEstimadoObraUYU).toLocaleString('es-UY')})
+                    USD {fmtNum(totalesHonorarios.montoEstimadoObraUSD, 2)}{' '}
+                    <span className="text-xs font-normal text-neutral-400">
+                      (Equiv. $ UYU {fmtNum(Math.round(totalesHonorarios.montoEstimadoObraUYU))})
                     </span>
                   </>
                 ) : (
-                  <span className="text-slate-500 font-semibold">
-                    USD 0,00 (Sin rubros de Obra / Reforma cargados)
+                  <span className="text-neutral-400 font-normal text-xs">
+                    USD 0,00 — Sin rubros de Obra / Reforma cargados
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="md:col-span-6 bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1 text-xs">
+            <div className="md:col-span-6 bg-neutral-50/80 border border-neutral-200/70 rounded-xl p-3.5 space-y-1.5 text-xs tabular-nums">
               <div className="flex justify-between">
-                <span className="font-bold text-slate-600">SUBTOTAL HONORARIOS:</span>
-                <span className="font-extrabold text-slate-900">
+                <span className="font-medium text-neutral-500">Subtotal Honorarios</span>
+                <span className="font-semibold text-neutral-900">
                   {formatMoneda(totalesHonorarios.subtotalUYU, monedaPdf, cotizaciones)}
                 </span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="font-bold text-slate-600 inline-flex items-center gap-1.5">
+                <span className="font-medium text-neutral-500 inline-flex items-center gap-1.5">
                   I.V.A.
-                  <input
-                    type="number"
+                  <NumericInput
                     value={ivaPct}
-                    onChange={(e) => setIvaPct(parseNum(e.target.value))}
-                    className="w-12 rounded border border-slate-300 bg-white px-1 py-0.5 text-right font-bold"
+                    decimals={1}
+                    unit="%"
+                    onChange={(val) => setIvaPct(parseNum(val))}
+                    className="!px-1.5 !py-0.5 w-20"
+                    inputClassName="!text-xs"
                   />
-                  %:
                 </span>
-                <span className="font-bold text-slate-800">
+                <span className="font-medium text-neutral-700">
                   {formatMoneda(totalesHonorarios.ivaUYU, monedaPdf, cotizaciones)}
                 </span>
               </div>
-              <div className="flex justify-between pt-1 border-t border-slate-300 text-sm">
-                <span className="font-extrabold text-slate-950">TOTAL HONORARIOS CON IVA:</span>
-                <span className="font-extrabold text-slate-950">
+              <div className="flex justify-between pt-1.5 border-t border-neutral-200 text-sm">
+                <span className="font-semibold text-neutral-950">Total Honorarios con IVA</span>
+                <span className="font-bold text-neutral-950">
                   {formatMoneda(totalesHonorarios.totalConIvaUYU, monedaPdf, cotizaciones)}
                 </span>
               </div>
@@ -2337,84 +2365,84 @@ export default function App() {
         </section>
 
         {/* BLOQUE 3: ETAPAS OBRA / REFORMA (CHECKBOXES INTEGRADOS EN LOS ENCABEZADOS DE LA TABLA) */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
-          <div className="overflow-x-auto border border-slate-200 rounded-xl">
+        <section className="bg-white rounded-xl border border-neutral-200/80 p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+          <div className="overflow-x-auto border border-neutral-200/80 rounded-lg">
             <table className="w-full text-xs">
-              <thead className="bg-slate-200 text-slate-800 text-[10px] uppercase">
+              <thead className="bg-neutral-50 text-neutral-600 text-[10px] uppercase tracking-[0.06em] border-b border-neutral-200">
                 <tr>
-                  <th className="px-3 py-2 text-left">Rubro Obra / Reforma (tildá las etapas a cotizar)</th>
-                  <th className="px-2 py-2 text-right w-20">Sup.</th>
+                  <th className="px-3 py-2.5 text-left font-semibold">Rubro Obra / Reforma (tildá las etapas a cotizar)</th>
+                  <th className="px-2 py-2.5 text-right font-semibold w-20">Sup.</th>
                   {[
                     { key: 'e1', label: '1. Anteproyecto' },
                     { key: 'e2', label: '2. Permisos' },
                     { key: 'e3', label: '3. Ejecutivo' },
                     { key: 'e4', label: '4. Dirección' }
                   ].map((et) => (
-                    <th key={et.key} className="px-2 py-2 text-right">
-                      <label className="inline-flex items-center justify-end gap-1.5 cursor-pointer select-none hover:text-slate-950">
+                    <th key={et.key} className="px-2 py-2.5 text-right font-semibold">
+                      <label className="inline-flex items-center justify-end gap-1.5 cursor-pointer select-none hover:text-neutral-950">
                         <input
                           type="checkbox"
                           checked={etapasActivas[et.key]}
                           onChange={(e) =>
                             setEtapasActivas((prev) => ({ ...prev, [et.key]: e.target.checked }))
                           }
-                          className="rounded accent-slate-900"
+                          className="rounded accent-neutral-900"
                         />
-                        <span className={etapasActivas[et.key] ? 'font-extrabold' : 'line-through opacity-55'}>
+                        <span className={etapasActivas[et.key] ? 'text-neutral-900' : 'line-through opacity-45'}>
                           {et.label}
                         </span>
                       </label>
                     </th>
                   ))}
-                  <th className="px-3 py-2 text-right">Total Etapas</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">Total Etapas</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-neutral-100 tabular-nums">
                 {itemsObraReforma.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-3 py-3.5 text-slate-400">
-                      (Sin rubros de Obra Nueva o Reforma cargados actualmente)
+                    <td colSpan={7} className="px-3 py-4 text-neutral-400">
+                      Sin rubros de Obra Nueva o Reforma cargados actualmente
                     </td>
                   </tr>
                 ) : (
                   itemsObraReforma.map((it) => (
-                    <tr key={it.id} className="hover:bg-slate-50">
-                      <td className="px-3 py-2 font-semibold text-slate-800">{it.rubro?.nombre}</td>
-                      <td className="px-2 py-2 text-right">{it.sup} m²</td>
-                      <td className={`px-2 py-2 text-right ${etapasActivas.e1 ? '' : 'opacity-35'}`}>
+                    <tr key={it.id} className="hover:bg-neutral-50/80">
+                      <td className="px-3 py-2.5 font-medium text-neutral-800">{it.rubro?.nombre}</td>
+                      <td className="px-2 py-2.5 text-right text-neutral-600">{fmtNum(it.sup)} m²</td>
+                      <td className={`px-2 py-2.5 text-right ${etapasActivas.e1 ? 'text-neutral-800' : 'opacity-30'}`}>
                         {formatMoneda(it.calc.etapas.e1, monedaPdf, cotizaciones, 0)}{' '}
-                        <span className="text-[10px] text-slate-500">({it.calc.etapas.p1.toFixed(1)}%)</span>
+                        <span className="text-[10px] text-neutral-400">({fmtPct(it.calc.etapas.p1)})</span>
                       </td>
-                      <td className={`px-2 py-2 text-right ${etapasActivas.e2 ? '' : 'opacity-35'}`}>
+                      <td className={`px-2 py-2.5 text-right ${etapasActivas.e2 ? 'text-neutral-800' : 'opacity-30'}`}>
                         {formatMoneda(it.calc.etapas.e2, monedaPdf, cotizaciones, 0)}{' '}
-                        <span className="text-[10px] text-slate-500">({it.calc.etapas.p2.toFixed(1)}%)</span>
+                        <span className="text-[10px] text-neutral-400">({fmtPct(it.calc.etapas.p2)})</span>
                       </td>
-                      <td className={`px-2 py-2 text-right ${etapasActivas.e3 ? '' : 'opacity-35'}`}>
+                      <td className={`px-2 py-2.5 text-right ${etapasActivas.e3 ? 'text-neutral-800' : 'opacity-30'}`}>
                         {formatMoneda(it.calc.etapas.e3, monedaPdf, cotizaciones, 0)}{' '}
-                        <span className="text-[10px] text-slate-500">({it.calc.etapas.p3.toFixed(1)}%)</span>
+                        <span className="text-[10px] text-neutral-400">({fmtPct(it.calc.etapas.p3)})</span>
                       </td>
-                      <td className={`px-2 py-2 text-right ${etapasActivas.e4 ? '' : 'opacity-35'}`}>
+                      <td className={`px-2 py-2.5 text-right ${etapasActivas.e4 ? 'text-neutral-800' : 'opacity-30'}`}>
                         {formatMoneda(it.calc.etapas.e4, monedaPdf, cotizaciones, 0)}{' '}
-                        <span className="text-[10px] text-slate-500">({it.calc.etapas.p4.toFixed(1)}%)</span>
+                        <span className="text-[10px] text-neutral-400">({fmtPct(it.calc.etapas.p4)})</span>
                       </td>
-                      <td className="px-3 py-2 text-right font-extrabold text-slate-900">
+                      <td className="px-3 py-2.5 text-right font-semibold text-neutral-950">
                         {formatMoneda(it.calc.montoUYU, monedaPdf, cotizaciones)}{' '}
-                        <span className="text-[10px] text-slate-600">({it.calc.etapas.pctTotalObra.toFixed(1)}%)</span>
+                        <span className="text-[10px] font-medium text-neutral-500">({fmtPct(it.calc.etapas.pctTotalObra)})</span>
                       </td>
                     </tr>
                   ))
                 )}
               </tbody>
               {itemsObraReforma.length > 0 && (
-                <tfoot className="bg-slate-100 font-extrabold text-slate-900 border-t border-slate-300">
+                <tfoot className="bg-neutral-50 font-semibold text-neutral-900 border-t border-neutral-200 tabular-nums">
                   <tr>
-                    <td className="px-3 py-2">TOTAL DE LAS ETAPAS</td>
-                    <td className="px-2 py-2 text-right">{totalesHonorarios.supObraTotal} m²</td>
-                    <td className="px-2 py-2 text-right">{formatMoneda(totalesHonorarios.e1Total, monedaPdf, cotizaciones)}</td>
-                    <td className="px-2 py-2 text-right">{formatMoneda(totalesHonorarios.e2Total, monedaPdf, cotizaciones)}</td>
-                    <td className="px-2 py-2 text-right">{formatMoneda(totalesHonorarios.e3Total, monedaPdf, cotizaciones)}</td>
-                    <td className="px-2 py-2 text-right">{formatMoneda(totalesHonorarios.e4Total, monedaPdf, cotizaciones)}</td>
-                    <td className="px-3 py-2 text-right text-slate-950">
+                    <td className="px-3 py-2.5">Total de las etapas</td>
+                    <td className="px-2 py-2.5 text-right">{fmtNum(totalesHonorarios.supObraTotal)} m²</td>
+                    <td className="px-2 py-2.5 text-right">{formatMoneda(totalesHonorarios.e1Total, monedaPdf, cotizaciones)}</td>
+                    <td className="px-2 py-2.5 text-right">{formatMoneda(totalesHonorarios.e2Total, monedaPdf, cotizaciones)}</td>
+                    <td className="px-2 py-2.5 text-right">{formatMoneda(totalesHonorarios.e3Total, monedaPdf, cotizaciones)}</td>
+                    <td className="px-2 py-2.5 text-right">{formatMoneda(totalesHonorarios.e4Total, monedaPdf, cotizaciones)}</td>
+                    <td className="px-3 py-2.5 text-right font-bold text-neutral-950">
                       {formatMoneda(
                         totalesHonorarios.e1Total +
                           totalesHonorarios.e2Total +
@@ -2432,30 +2460,30 @@ export default function App() {
         </section>
 
         {/* BLOQUE 4: GASTOS FIJOS COMPACTOS (1 FRANJA DE 7 MÓDULOS) + BOTÓN IMPRIMIR PDF */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2.5">
+        <section className="bg-white rounded-xl border border-neutral-200/80 p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-neutral-400">
               Gastos Fijos (solo los marcados salen en el PDF · tocá el ícono para configurar)
             </span>
-            <span className={`text-[11px] ${avisoRecomendadoFila ? 'text-slate-900 font-bold' : 'text-slate-500'}`}>
+            <span className={`text-[11px] ${avisoRecomendadoFila ? 'text-neutral-900 font-medium' : 'text-neutral-400'}`}>
               {avisoRecomendadoFila || (
                 <>
-                  Notas PDF: <strong className="text-slate-700">{categoriasActivasTexto}</strong>
+                  Notas PDF: <strong className="text-neutral-600 font-medium">{categoriasActivasTexto}</strong>
                 </>
               )}
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 text-[11px]">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-[11px]">
             {listaGastosCards.map((g) => {
               const activo = gastos[g.key].activo;
               return (
                 <div
                   key={g.key}
-                  className={`flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg border transition ${
+                  className={`flex items-center justify-between gap-1 px-2.5 py-2 rounded-lg border transition ${
                     activo
-                      ? 'bg-slate-900 text-white border-slate-900'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300'
+                      ? 'bg-neutral-950 text-white border-neutral-950'
+                      : 'bg-neutral-50/60 text-neutral-700 border-neutral-200/80 hover:border-neutral-300'
                   }`}
                 >
                   <label className="flex items-center gap-1.5 cursor-pointer min-w-0 flex-1">
@@ -2468,12 +2496,12 @@ export default function App() {
                           [g.key]: { ...prev[g.key], activo: e.target.checked }
                         }))
                       }
-                      className="rounded accent-slate-600 shrink-0"
+                      className="rounded accent-neutral-700 shrink-0"
                     />
                     <div className="min-w-0 leading-tight">
-                      <div className="font-bold truncate">{g.num}. {g.label}</div>
-                      <div className={`text-[10px] truncate ${activo ? 'text-slate-300' : 'text-slate-500'}`}>
-                        {Math.round(convertirDesdeUYU(g.monto, monedaPdf, cotizaciones)).toLocaleString('es-UY')}
+                      <div className="font-medium truncate">{g.num}. {g.label}</div>
+                      <div className={`text-[10px] truncate tabular-nums mt-0.5 ${activo ? 'text-neutral-300' : 'text-neutral-400'}`}>
+                        {fmtNum(Math.round(convertirDesdeUYU(g.monto, monedaPdf, cotizaciones)))}
                       </div>
                     </div>
                   </label>
@@ -2483,8 +2511,8 @@ export default function App() {
                     title={`Configurar ${g.label}`}
                     className={`p-1 rounded transition shrink-0 ${
                       activo
-                        ? 'hover:bg-slate-700 text-slate-200'
-                        : 'hover:bg-slate-200 text-slate-500 hover:text-slate-900'
+                        ? 'hover:bg-neutral-800 text-neutral-300'
+                        : 'hover:bg-neutral-200/70 text-neutral-400 hover:text-neutral-900'
                     }`}
                   >
                     <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -2494,20 +2522,26 @@ export default function App() {
             })}
           </div>
 
-          <div className="pt-2.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-            <div className="font-extrabold text-slate-900 text-xs sm:text-sm">
-              GASTOS FIJOS: {formatMoneda(montosGastosUYU.totalActivos, monedaPdf, cotizaciones)}{' '}
-              <span className="text-slate-400 mx-1">|</span>
-              TOTAL GENERAL: {formatMoneda(totalGeneralConGastosUYU, monedaPdf, cotizaciones)}
+          <div className="pt-3 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs sm:text-sm text-neutral-500 tabular-nums">
+              Gastos Fijos:{' '}
+              <strong className="text-neutral-800 font-semibold">
+                {formatMoneda(montosGastosUYU.totalActivos, monedaPdf, cotizaciones)}
+              </strong>
+              <span className="text-neutral-300 mx-2.5">|</span>
+              Total General:{' '}
+              <strong className="text-neutral-950 font-bold">
+                {formatMoneda(totalGeneralConGastosUYU, monedaPdf, cotizaciones)}
+              </strong>
             </div>
 
             <button
               type="button"
               onClick={() => setModalEditarDescripOpen(true)}
-              className="px-5 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 text-white font-extrabold text-xs sm:text-sm tracking-wide inline-flex items-center gap-2 shadow-sm"
+              className="px-5 py-2 rounded-lg bg-neutral-950 hover:bg-neutral-800 text-white font-medium text-xs tracking-wide inline-flex items-center gap-2 transition"
             >
-              <Printer className="w-4 h-4" />
-              <span>GUARDAR / IMPRIMIR PDF</span>
+              <Printer className="w-3.5 h-3.5" />
+              <span>Guardar / Imprimir PDF</span>
             </button>
           </div>
         </section>
@@ -2597,7 +2631,7 @@ export default function App() {
                 </td>
               </tr>
               <tr>
-                <td colSpan={3} className="py-1 text-right font-bold">I.V.A. ({ivaPct}%):</td>
+                <td colSpan={3} className="py-1 text-right font-bold">I.V.A. ({fmtPct(ivaPct)}):</td>
                 <td className="py-1 text-right font-bold">
                   {formatMoneda(totalesHonorarios.ivaUYU, monedaPdf, cotizaciones)}
                 </td>
@@ -3317,54 +3351,55 @@ export default function App() {
 
       {/* MODAL EDITAR SUPERFICIE (M2) Y DESCUENTO EXTRA DE UN RENGLÓN */}
       {modalEditarItem && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 print:hidden">
-          <div className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl text-xs">
-            <div className="flex items-center justify-between border-b pb-2">
-              <h3 className="font-extrabold text-sm uppercase">Editar Renglón: {modalEditarItem.nombre}</h3>
-              <button type="button" onClick={() => setModalEditarItem(null)}>
-                <X className="w-5 h-5" />
+        <div className="fixed inset-0 z-50 bg-neutral-950/50 backdrop-blur-[2px] flex items-center justify-center p-4 print:hidden">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl border border-neutral-200 text-xs">
+            <div className="flex items-center justify-between border-b border-neutral-100 pb-3">
+              <div>
+                <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-neutral-400">
+                  Editar Renglón
+                </div>
+                <h3 className="font-semibold text-sm text-neutral-950 mt-0.5">{modalEditarItem.nombre}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalEditarItem(null)}
+                className="p-1 text-neutral-400 hover:text-neutral-900 rounded-lg transition"
+              >
+                <X className="w-4 h-4" />
               </button>
             </div>
             <div className="space-y-3">
-              <label className="block space-y-1">
-                <span className="font-bold">Superficie del Rubro (m²):</span>
-                <input
-                  type="text"
-                  inputMode="decimal"
+              <div className="space-y-1">
+                <span className="font-medium text-neutral-600 block">Superficie del Rubro</span>
+                <NumericInput
                   value={modalEditarItem.sup}
-                  onChange={(e) =>
-                    setModalEditarItem((p) => ({
-                      ...p,
-                      sup: e.target.value.replace(/[^0-9.,]/g, '')
-                    }))
-                  }
-                  className="w-full rounded-lg border px-3 py-2 font-bold"
+                  decimals={0}
+                  unit="m²"
+                  onChange={(val) => setModalEditarItem((p) => ({ ...p, sup: val }))}
                 />
-              </label>
-              <label className="block space-y-1">
-                <span className="font-bold">Descuento Extra (%):</span>
-                <input
-                  type="text"
-                  inputMode="decimal"
+              </div>
+              <div className="space-y-1">
+                <span className="font-medium text-neutral-600 block">Descuento Extra</span>
+                <NumericInput
                   value={modalEditarItem.descExtra}
-                  onChange={(e) =>
-                    setModalEditarItem((p) => ({
-                      ...p,
-                      descExtra: e.target.value.replace(/[^0-9.,]/g, '')
-                    }))
-                  }
-                  className="w-full rounded-lg border px-3 py-2 font-bold"
+                  decimals={1}
+                  unit="%"
+                  onChange={(val) => setModalEditarItem((p) => ({ ...p, descExtra: val }))}
                 />
-              </label>
-              <div className="p-2.5 rounded-xl bg-slate-50 border text-slate-600 font-semibold">
-                Descuento automático por escala de {parseNum(modalEditarItem.sup) || 0} m²:{' '}
-                <strong className="text-slate-900">
+              </div>
+              <div className="p-3 rounded-lg bg-neutral-50 border border-neutral-200/70 text-neutral-500 tabular-nums">
+                Descuento automático por escala ({fmtNum(parseNum(modalEditarItem.sup))} m²):{' '}
+                <strong className="text-neutral-900 font-semibold">
                   {fmtPct(calcularDescuentoAutomaticoM2(parseNum(modalEditarItem.sup)))}
                 </strong>
               </div>
             </div>
-            <div className="flex justify-end gap-2 pt-2 border-t">
-              <button type="button" onClick={() => setModalEditarItem(null)} className="px-3 py-1.5 rounded-lg border font-bold">
+            <div className="flex justify-end gap-2 pt-3 border-t border-neutral-100">
+              <button
+                type="button"
+                onClick={() => setModalEditarItem(null)}
+                className="px-3.5 py-1.5 rounded-lg border border-neutral-200 text-neutral-600 hover:bg-neutral-50 font-medium transition"
+              >
                 Cancelar
               </button>
               <button
@@ -3380,7 +3415,7 @@ export default function App() {
                   setModalEditarItem(null);
                   mostrarToast('Renglón actualizado');
                 }}
-                className="px-4 py-1.5 rounded-lg bg-slate-900 text-white font-bold"
+                className="px-4 py-1.5 rounded-lg bg-neutral-950 hover:bg-neutral-800 text-white font-medium transition"
               >
                 Aplicar Cambios
               </button>
@@ -3389,150 +3424,144 @@ export default function App() {
         </div>
       )}
 
-      {/* MODAL EDITAR RUBRO EN MATRIZ (DOBLE CLIC EN TABLA — FILAS VERTICALES + RECOMENDADO A LA DERECHA) */}
+      {/* MODAL EDITAR RUBRO EN MATRIZ (MINIMALISTA · UNIDADES JUNTO AL NÚMERO · SEPARADOR DE MILES · 00,0%) */}
       {modalEditarRubroMatriz && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 print:hidden">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-5 space-y-4 shadow-2xl text-xs">
-            <div className="flex items-center justify-between border-b pb-2.5">
-              <h3 className="font-extrabold text-sm text-slate-900 uppercase">
-                Editar Rubro: {modalEditarRubroMatriz.nombre}
-              </h3>
-              <button type="button" onClick={() => setModalEditarRubroMatriz(null)}>
-                <X className="w-5 h-5" />
+        <div className="fixed inset-0 z-50 bg-neutral-950/50 backdrop-blur-[2px] flex items-center justify-center p-4 print:hidden">
+          <div className="bg-white rounded-2xl max-w-xl w-full p-6 space-y-5 shadow-2xl border border-neutral-200 text-xs">
+            <div className="flex items-start justify-between border-b border-neutral-100 pb-3.5">
+              <div>
+                <div className="text-[10px] font-semibold uppercase tracking-[0.08em] text-neutral-400">
+                  Editar Rubro
+                </div>
+                <h3 className="font-semibold text-base text-neutral-950 mt-0.5 capitalize">
+                  {modalEditarRubroMatriz.nombre}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalEditarRubroMatriz(null)}
+                className="p-1 text-neutral-400 hover:text-neutral-900 rounded-lg transition"
+              >
+                <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-4">
               {/* Fila: Honorario Mínimo */}
-              <div className="grid grid-cols-12 gap-3 items-center">
+              <div className="grid grid-cols-12 gap-4 items-center">
                 <div className="col-span-7 space-y-1">
-                  <span className="font-bold text-slate-800 block">Honorario Mínimo</span>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={modalEditarRubroMatriz.minUI}
-                      onChange={(e) =>
-                        setModalEditarRubroMatriz((p) => ({
-                          ...p,
-                          minUI: e.target.value.replace(/[^0-9.,]/g, '')
-                        }))
-                      }
-                      className="w-full rounded-lg border border-slate-300 pl-3 pr-12 py-1.5 font-bold"
-                    />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500">
-                      U.I.
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    = $ UYU {(parseNum(modalEditarRubroMatriz.minUI) * cotizaciones.ui).toLocaleString('es-UY', { maximumFractionDigits: 0 })}
+                  <span className="text-[11px] font-medium text-neutral-600 block">Honorario Mínimo</span>
+                  <NumericInput
+                    value={modalEditarRubroMatriz.minUI}
+                    decimals={0}
+                    unit="U.I."
+                    onChange={(val) =>
+                      setModalEditarRubroMatriz((p) => ({ ...p, minUI: val }))
+                    }
+                    className="!py-2"
+                    inputClassName="text-sm !font-semibold"
+                  />
+                  <div className="text-[11px] text-neutral-400 text-right tabular-nums pr-1">
+                    Equiv. $ UYU {fmtNum(Math.round(parseNum(modalEditarRubroMatriz.minUI) * cotizaciones.ui))}
                   </div>
                 </div>
-                <div className="col-span-5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-right">
-                  <div className="text-[10px] font-bold uppercase text-slate-400">Recomendado</div>
-                  <div className="font-extrabold text-slate-900">
-                    {modalEditarRubroMatriz.oficialRef?.minUI ?? 0} U.I.
+                <div className="col-span-5 bg-neutral-50 border border-neutral-200/70 rounded-xl px-3.5 py-2.5 text-right tabular-nums">
+                  <div className="text-[9px] font-semibold uppercase tracking-[0.08em] text-neutral-400">
+                    Recomendado
                   </div>
-                  <div className="text-[10px] text-slate-500">
-                    $ UYU {((modalEditarRubroMatriz.oficialRef?.minUI ?? 0) * cotizaciones.ui).toLocaleString('es-UY', { maximumFractionDigits: 0 })}
+                  <div className="text-sm font-semibold text-neutral-900 mt-0.5">
+                    {fmtNum(modalEditarRubroMatriz.oficialRef?.minUI ?? 0)}{' '}
+                    <span className="text-[11px] font-normal text-neutral-500">U.I.</span>
+                  </div>
+                  <div className="text-[10px] text-neutral-400">
+                    $ UYU {fmtNum(Math.round((modalEditarRubroMatriz.oficialRef?.minUI ?? 0) * cotizaciones.ui))}
                   </div>
                 </div>
               </div>
 
               {!modalEditarRubroMatriz.esObra ? (
                 /* Fila: Unitario por m² */
-                <div className="grid grid-cols-12 gap-3 items-center pt-2 border-t border-slate-100">
+                <div className="grid grid-cols-12 gap-4 items-center pt-3.5 border-t border-neutral-100">
                   <div className="col-span-7 space-y-1">
-                    <span className="font-bold text-slate-800 block">Unitario por m²</span>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        value={modalEditarRubroMatriz.unitUI}
-                        onChange={(e) =>
-                          setModalEditarRubroMatriz((p) => ({
-                            ...p,
-                            unitUI: e.target.value.replace(/[^0-9.,]/g, '')
-                          }))
-                        }
-                        className="w-full rounded-lg border border-slate-300 pl-3 pr-16 py-1.5 font-bold"
-                      />
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500">
-                        U.I./m²
-                      </span>
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      = $ UYU {(parseNum(modalEditarRubroMatriz.unitUI) * cotizaciones.ui).toLocaleString('es-UY', { maximumFractionDigits: 2 })}/m²
+                    <span className="text-[11px] font-medium text-neutral-600 block">Unitario por m²</span>
+                    <NumericInput
+                      value={modalEditarRubroMatriz.unitUI}
+                      decimals={1}
+                      unit="U.I./m²"
+                      onChange={(val) =>
+                        setModalEditarRubroMatriz((p) => ({ ...p, unitUI: val }))
+                      }
+                      className="!py-2"
+                      inputClassName="text-sm !font-semibold"
+                    />
+                    <div className="text-[11px] text-neutral-400 text-right tabular-nums pr-1">
+                      Equiv. $ UYU {fmtNum(parseNum(modalEditarRubroMatriz.unitUI) * cotizaciones.ui, 2)}/m²
                     </div>
                   </div>
-                  <div className="col-span-5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-right">
-                    <div className="text-[10px] font-bold uppercase text-slate-400">Recomendado</div>
-                    <div className="font-extrabold text-slate-900">
-                      {modalEditarRubroMatriz.oficialRef?.unitUI ?? 0} U.I./m²
+                  <div className="col-span-5 bg-neutral-50 border border-neutral-200/70 rounded-xl px-3.5 py-2.5 text-right tabular-nums">
+                    <div className="text-[9px] font-semibold uppercase tracking-[0.08em] text-neutral-400">
+                      Recomendado
                     </div>
-                    <div className="text-[10px] text-slate-500">
-                      $ UYU {((modalEditarRubroMatriz.oficialRef?.unitUI ?? 0) * cotizaciones.ui).toLocaleString('es-UY', { maximumFractionDigits: 2 })}/m²
+                    <div className="text-sm font-semibold text-neutral-900 mt-0.5">
+                      {fmtNum(modalEditarRubroMatriz.oficialRef?.unitUI ?? 0, 1)}{' '}
+                      <span className="text-[11px] font-normal text-neutral-500">U.I./m²</span>
+                    </div>
+                    <div className="text-[10px] text-neutral-400">
+                      $ UYU {fmtNum((modalEditarRubroMatriz.oficialRef?.unitUI ?? 0) * cotizaciones.ui, 2)}/m²
                     </div>
                   </div>
                 </div>
               ) : (
                 <>
                   {/* Fila: Costo de Obra */}
-                  <div className="grid grid-cols-12 gap-3 items-center pt-2 border-t border-slate-100">
+                  <div className="grid grid-cols-12 gap-4 items-center pt-3.5 border-t border-neutral-100">
                     <div className="col-span-7 space-y-1">
-                      <span className="font-bold text-slate-800 block">Costo de Obra</span>
-                      <div className="relative">
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          value={modalEditarRubroMatriz.costoObraUsdM2}
-                          onChange={(e) =>
-                            setModalEditarRubroMatriz((p) => ({
-                              ...p,
-                              costoObraUsdM2: e.target.value.replace(/[^0-9.,]/g, '')
-                            }))
-                          }
-                          className="w-full rounded-lg border border-slate-300 pl-3 pr-20 py-1.5 font-bold"
-                        />
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500">
-                          USD/m²
-                        </span>
-                      </div>
+                      <span className="text-[11px] font-medium text-neutral-600 block">Costo de Obra</span>
+                      <NumericInput
+                        value={modalEditarRubroMatriz.costoObraUsdM2}
+                        decimals={0}
+                        unit="USD/m²"
+                        onChange={(val) =>
+                          setModalEditarRubroMatriz((p) => ({ ...p, costoObraUsdM2: val }))
+                        }
+                        className="!py-2"
+                        inputClassName="text-sm !font-semibold"
+                      />
                     </div>
-                    <div className="col-span-5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-right">
-                      <div className="text-[10px] font-bold uppercase text-slate-400">Recomendado</div>
-                      <div className="font-extrabold text-slate-900">
-                        USD {modalEditarRubroMatriz.oficialRef?.costoObraUsdM2 ?? 0}/m²
+                    <div className="col-span-5 bg-neutral-50 border border-neutral-200/70 rounded-xl px-3.5 py-2.5 text-right tabular-nums">
+                      <div className="text-[9px] font-semibold uppercase tracking-[0.08em] text-neutral-400">
+                        Recomendado
+                      </div>
+                      <div className="text-sm font-semibold text-neutral-900 mt-0.5">
+                        {fmtNum(modalEditarRubroMatriz.oficialRef?.costoObraUsdM2 ?? 0)}{' '}
+                        <span className="text-[11px] font-normal text-neutral-500">USD/m²</span>
                       </div>
                     </div>
                   </div>
 
-                  {/* Fila: Porcentaje de Honorarios para las 4 tareas */}
-                  <div className="grid grid-cols-12 gap-3 items-center pt-2 border-t border-slate-100">
+                  {/* Fila: Honorarios para las 4 tareas */}
+                  <div className="grid grid-cols-12 gap-4 items-center pt-3.5 border-t border-neutral-100">
                     <div className="col-span-7 space-y-1">
-                      <span className="font-bold text-slate-800 block">Honorarios para las 4 tareas</span>
-                      <div className="relative">
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          value={modalEditarRubroMatriz.pctHonObra}
-                          onChange={(e) =>
-                            setModalEditarRubroMatriz((p) => ({
-                              ...p,
-                              pctHonObra: e.target.value.replace(/[^0-9.,]/g, '')
-                            }))
-                          }
-                          className="w-full rounded-lg border border-slate-300 pl-3 pr-10 py-1.5 font-bold"
-                        />
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500">
-                          %
-                        </span>
-                      </div>
+                      <span className="text-[11px] font-medium text-neutral-600 block">
+                        Honorarios para las 4 tareas
+                      </span>
+                      <NumericInput
+                        value={modalEditarRubroMatriz.pctHonObra}
+                        decimals={1}
+                        unit="%"
+                        onChange={(val) =>
+                          setModalEditarRubroMatriz((p) => ({ ...p, pctHonObra: val }))
+                        }
+                        className="!py-2"
+                        inputClassName="text-sm !font-semibold"
+                      />
                     </div>
-                    <div className="col-span-5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-right">
-                      <div className="text-[10px] font-bold uppercase text-slate-400">Recomendado</div>
-                      <div className="font-extrabold text-slate-900">
-                        {modalEditarRubroMatriz.oficialRef?.pctHonObra ?? 0} %
+                    <div className="col-span-5 bg-neutral-50 border border-neutral-200/70 rounded-xl px-3.5 py-2.5 text-right tabular-nums">
+                      <div className="text-[9px] font-semibold uppercase tracking-[0.08em] text-neutral-400">
+                        Recomendado
+                      </div>
+                      <div className="text-sm font-semibold text-neutral-900 mt-0.5">
+                        {fmtPct(modalEditarRubroMatriz.oficialRef?.pctHonObra ?? 0)}
                       </div>
                     </div>
                   </div>
@@ -3540,12 +3569,12 @@ export default function App() {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3.5 border-t border-neutral-100">
               {modalEditarRubroMatriz.esAjustadoLocal && (
                 <button
                   type="button"
                   onClick={() => restaurarRecomendadoRubro(modalEditarRubroMatriz.rubroId)}
-                  className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 font-bold inline-flex items-center gap-1"
+                  className="px-3 py-1.5 rounded-lg border border-neutral-200 text-neutral-600 hover:bg-neutral-50 font-medium inline-flex items-center gap-1.5 transition"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Restaurar Recomendado
@@ -3555,14 +3584,14 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setModalEditarRubroMatriz(null)}
-                  className="px-3 py-1.5 rounded-lg border font-bold"
+                  className="px-3.5 py-1.5 rounded-lg border border-neutral-200 text-neutral-600 hover:bg-neutral-50 font-medium transition"
                 >
                   Cancelar
                 </button>
                 <button
                   type="button"
                   onClick={guardarAjusteRubroMatriz}
-                  className="px-4 py-1.5 rounded-lg bg-slate-900 text-white font-bold"
+                  className="px-4 py-1.5 rounded-lg bg-neutral-950 hover:bg-neutral-800 text-white font-medium transition"
                 >
                   {isAdminSession ? 'Guardar Oficial' : 'Guardar Ajuste (*)'}
                 </button>
