@@ -1656,6 +1656,47 @@ export default function App() {
   // ============================================================================
   if (!authReady) {
     return (
+      <div className="min-h-screen bg-neutral-950 text-white flex items-center justify-center text-sm">
+        Cargando Presupuestador de Honorarios...
+      </div>
+    );
+  }
+
+  if (!currentAccount) {
+    return (
+      <AuthPortalHonorarios
+        fbUser={fbUser}
+        registeredUsers={registeredUsers}
+        claveMaestra={claveMaestra}
+        onRegisterLocal={(nueva) => {
+          setRegisteredUsers((prev) => {
+            const next = [nueva, ...prev.filter((x) => x.id !== nueva.id)];
+            try {
+              localStorage.setItem('hon_users_v1', JSON.stringify(next));
+            } catch {}
+            return next;
+          });
+        }}
+        onLoginSuccess={(acc, isAdm) => {
+          setCurrentAccount(acc);
+          setIsAdminSession(Boolean(isAdm));
+          mostrarToast(isAdm ? 'Sesión Administrador activa' : `Bienvenido, ${acc.nombre}`);
+        }}
+      />
+    );
+  }
+
+  const listaGastosCards = [
+    { key: 'municipal', num: 1, label: `Mun. ${gastos.municipal.intendencia.slice(0, 3)}`, monto: montosGastosUYU.municipal },
+    { key: 'bomberos', num: 2, label: 'Bomberos', monto: montosGastosUYU.bomberos },
+    { key: 'bps', num: 3, label: 'BPS', monto: montosGastosUYU.bps },
+    { key: 'planos', num: 4, label: 'Planos', monto: montosGastosUYU.planos },
+    { key: 'timbres', num: 5, label: 'Timbres', monto: montosGastosUYU.timbres },
+    { key: 'viaticos', num: 6, label: 'Viáticos', monto: montosGastosUYU.viaticos },
+    { key: 'asesores', num: 7, label: 'Asesores', monto: montosGastosUYU.asesores }
+  ];
+
+  return (
     <div className="min-h-screen bg-[#FAFAFA] print:bg-white text-neutral-900 antialiased">
       <input
         ref={logoInputRef}
