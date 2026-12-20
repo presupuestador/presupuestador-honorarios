@@ -32,7 +32,8 @@ import {
   Edit3,
   FileSpreadsheet,
   ShieldCheck,
-  RotateCcw
+  RotateCcw,
+  SlidersHorizontal
 } from 'lucide-react';
 
 // ============================================================================
@@ -706,11 +707,11 @@ export default function App() {
       const savedPriv = localStorage.getItem(`hon_priv_rubros_${currentAccount.id}`);
       if (savedPriv) setRubrosPrivadosUsuario(JSON.parse(savedPriv));
     } catch {}
-  }, [currentAccount?.id]);
-
-  const rubrosEfectivos = useMemo(() => {
-    const listaOficial = rubrosCatalogo.map((r) => {
-      const ov = overridesRubrosUsuario[r.id];
+    const remoteUser = registeredUsers.find((u) => u.id === currentAccount.id);
+    if (remoteUser?.estudioProfile) {
+      setEstudio((p) => ({ ...p, ...remoteUser.estudioProfile }));
+    }
+  }, [currentAccount?.id, registeredUsers]);
       if (!ov) {
         return { ...r, esAjustadoLocal: false, oficialRef: r };
       }
@@ -1544,6 +1545,13 @@ export default function App() {
         try {
           localStorage.setItem(`hon_profile_${currentAccount.id}`, JSON.stringify(next));
         } catch {}
+        if (db) {
+          setDoc(
+            doc(db, 'artifacts', appId, 'public', 'data', 'registered_accounts', currentAccount.id),
+            { estudioProfile: next, updatedAt: new Date().toISOString() },
+            { merge: true }
+          ).catch(() => {});
+        }
       }
       return next;
     });
@@ -1626,32 +1634,57 @@ export default function App() {
       />
 
       {/* ====================================================================
-          BARRA SUPERIOR OSCURA CON COTIZACIONES EDITABLES (UI / USD / UR)
+          BARRA SUPERIOR MONOCROMÁTICA CON LOGO CUADRADO FIJO Y COTIZACIONES
       ==================================================================== */}
-      <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 print:hidden">
-        <div className="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <header className="bg-slate-950 text-white border-b border-slate-800 sticky top-0 z-30 print:hidden">
+        <div className="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center shadow">
-              <Building2 className="w-5 h-5" />
-            </div>
+            <button
+              type="button"
+              onClick={() => logoInputRef.current?.click()}
+              title="Clic para cargar o cambiar el logo de tu estudio (queda guardado para todos los presupuestos)"
+              className={`group relative w-11 h-11 rounded-xl border flex items-center justify-center overflow-hidden shrink-0 transition ${
+                estudio.logoUrl
+                  ? 'bg-white border-slate-600'
+                  : 'bg-slate-900 hover:bg-slate-800 border-slate-700'
+              }`}
+            >
+              {estudio.logoUrl ? (
+                <>
+                  <img
+                    src={estudio.logoUrl}
+                    alt="Logo Estudio"
+                    className="w-full h-full object-contain p-1"
+                  />
+                  <span className="absolute inset-0 bg-slate-950/75 opacity-0 group-hover:opacity-100 text-[9px] font-bold text-white flex items-center justify-center transition">
+                    Cambiar
+                  </span>
+                </>
+              ) : (
+                <div className="flex flex-col items-center justify-center text-slate-300 group-hover:text-white">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span className="text-[8px] font-bold uppercase tracking-wider mt-0.5">Logo</span>
+                </div>
+              )}
+            </button>
             <div>
-              <h1 className="text-sm sm:text-base font-extrabold tracking-tight uppercase">
+              <h1 className="text-sm sm:text-base font-extrabold tracking-tight uppercase text-white">
                 Presupuestador de Honorarios de Arquitectura
               </h1>
               <div className="flex items-center gap-2 text-[11px] text-slate-400">
                 <span>{currentAccount.nombre}</span>
                 <span>•</span>
                 <span className="inline-flex items-center gap-1">
-                  {syncState === 'guardando' && <Cloud className="w-3 h-3 text-amber-400 animate-pulse" />}
-                  {syncState === 'sincronizado' && <CheckCircle2 className="w-3 h-3 text-emerald-400" />}
-                  {syncState === 'error' && <AlertTriangle className="w-3 h-3 text-rose-400" />}
+                  {syncState === 'guardando' && <Cloud className="w-3 h-3 text-slate-300 animate-pulse" />}
+                  {syncState === 'sincronizado' && <CheckCircle2 className="w-3 h-3 text-slate-300" />}
+                  {syncState === 'error' && <AlertTriangle className="w-3 h-3 text-slate-400" />}
                   {syncState === 'guardando' ? 'Guardando...' : 'Sincronizado'}
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-1.5">
+          <div className="flex flex-wrap items-center gap-2 text-xs bg-slate-900 border border-slate-800 rounded-xl px-3 py-1.5">
             <label className="flex items-center gap-1">
               <span className="text-slate-400 font-semibold">U.I.: $</span>
               <input
@@ -1664,10 +1697,10 @@ export default function App() {
                     ui: parseNum(e.target.value) || 6.7291
                   })
                 }
-                className="w-16 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-right font-bold text-blue-300"
+                className="w-16 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-right font-bold text-slate-100"
               />
             </label>
-            <span className="text-slate-600">|</span>
+            <span className="text-slate-700">|</span>
             <label className="flex items-center gap-1">
               <span className="text-slate-400 font-semibold">USD BROU: $</span>
               <input
@@ -1680,10 +1713,10 @@ export default function App() {
                     usdBrou: parseNum(e.target.value) || 42.7
                   })
                 }
-                className="w-14 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-right font-bold text-emerald-300"
+                className="w-14 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-right font-bold text-slate-100"
               />
             </label>
-            <span className="text-slate-600">|</span>
+            <span className="text-slate-700">|</span>
             <label className="flex items-center gap-1">
               <span className="text-slate-400 font-semibold">U.R.: $</span>
               <input
@@ -1696,7 +1729,7 @@ export default function App() {
                     ur: parseNum(e.target.value) || 1950
                   })
                 }
-                className="w-16 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-right font-bold text-amber-300"
+                className="w-16 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-right font-bold text-slate-100"
               />
             </label>
           </div>
@@ -1706,31 +1739,31 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setVistaAdminOpen((v) => !v)}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 ${
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 border ${
                   vistaAdminOpen
-                    ? 'bg-amber-500 text-slate-950'
-                    : 'bg-amber-600/90 hover:bg-amber-600 text-white'
+                    ? 'bg-white text-slate-950 border-white'
+                    : 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700'
                 }`}
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Admin ({propuestasPendientesCount})</span>
+                <span>Autorizaciones ({propuestasPendientesCount})</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => setModalMisPropuestasOpen(true)}
-              className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold inline-flex items-center gap-1.5"
+              className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold inline-flex items-center gap-1.5"
             >
-              <FolderOpen className="w-3.5 h-3.5 text-blue-400" />
+              <FolderOpen className="w-3.5 h-3.5 text-slate-300" />
               <span>Mis Presupuestos ({propuestasCloud.length})</span>
             </button>
             <button
               type="button"
               onClick={() => excelInputRef.current?.click()}
               title="Importar tu hoja MATRIZ_LOCAL desde Excel (.xlsx / .xlsm)"
-              className="px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-xs font-semibold inline-flex items-center gap-1.5"
+              className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold inline-flex items-center gap-1.5"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <FileSpreadsheet className="w-3.5 h-3.5 text-slate-300" />
               <span>Importar Excel</span>
             </button>
             <button
@@ -1739,7 +1772,7 @@ export default function App() {
                 setCurrentAccount(null);
                 setIsAdminSession(false);
               }}
-              className="px-2.5 py-1.5 rounded-lg bg-rose-600/90 hover:bg-rose-600 text-xs font-semibold inline-flex items-center gap-1"
+              className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white text-xs font-semibold inline-flex items-center gap-1"
             >
               <LogOut className="w-3.5 h-3.5" />
               <span>Salir</span>
@@ -1751,29 +1784,29 @@ export default function App() {
       {/* ====================================================================
           CONTENIDO INTERACTIVO EN PANTALLA
       ==================================================================== */}
-      <main className="max-w-7xl mx-auto px-4 py-4 space-y-4 print:hidden">
+      <main className="max-w-7xl mx-auto px-4 py-3.5 space-y-3.5 print:hidden">
         {isAdminSession && vistaAdminOpen && (
-          <section className="bg-amber-50 border-2 border-amber-400 rounded-2xl p-4 space-y-3 shadow-sm text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 pb-2">
+          <section className="bg-white border-2 border-slate-800 rounded-2xl p-4 space-y-3 shadow-sm text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
               <div>
-                <h2 className="font-extrabold text-sm text-amber-950 uppercase">
-                  Panel Administrador — Autorización de Rubros y Tarifas de la Matriz Nube
+                <h2 className="font-extrabold text-sm text-slate-900 uppercase">
+                  Panel de Autorización de Rubros y Tarifas — Matriz Nube
                 </h2>
-                <p className="text-[11px] text-amber-900">
+                <p className="text-[11px] text-slate-600">
                   Los rubros nuevos o modificados por arquitectos quedan privados con marca <strong>(*)</strong> hasta que los oficialices aquí para todos.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setVistaAdminOpen(false)}
-                className="px-3 py-1 rounded-lg bg-white border border-amber-300 font-bold text-slate-700"
+                className="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 font-bold text-slate-700"
               >
-                Cerrar Panel Admin
+                Cerrar Panel
               </button>
             </div>
 
             {propuestasMatriz.filter((p) => p.status === 'PENDIENTE').length === 0 ? (
-              <div className="bg-white rounded-xl border border-amber-200 p-4 text-slate-500">
+              <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 text-slate-500">
                 No hay cambios ni rubros nuevos pendientes de autorización.
               </div>
             ) : (
@@ -1783,11 +1816,11 @@ export default function App() {
                   .map((prop) => (
                     <div
                       key={prop.id}
-                      className="bg-white rounded-xl border border-amber-200 p-3 flex flex-wrap items-center justify-between gap-3"
+                      className="bg-slate-50 rounded-xl border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-3"
                     >
                       <div className="space-y-0.5">
                         <div className="font-extrabold text-slate-900">
-                          <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] mr-2">
+                          <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 text-[10px] mr-2">
                             {prop.tipo === 'NUEVO' ? 'ALTA RUBRO NUEVO' : 'AJUSTE TARIFA'}
                           </span>
                           {prop.nombreRubro}
@@ -1801,7 +1834,7 @@ export default function App() {
                             {prop.esObra
                               ? ` · Obra USD ${prop.valoresOficiales?.costoObraUsdM2}/m² · ${prop.valoresOficiales?.pctHonObra}%`
                               : ` · ${prop.valoresOficiales?.unitUI} UI/m²`}{' '}
-                            → <strong className="text-blue-700">Propuesto: Mín. {prop.valoresNuevos?.minUI} UI</strong>
+                            → <strong className="text-slate-950">Propuesto: Mín. {prop.valoresNuevos?.minUI} UI</strong>
                             {prop.esObra
                               ? ` · Obra USD ${prop.valoresNuevos?.costoObraUsdM2}/m² · ${prop.valoresNuevos?.pctHonObra}%`
                               : ` · ${prop.valoresNuevos?.unitUI} UI/m²`}
@@ -1821,14 +1854,14 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => aprobarPropuestaMatrizAdmin(prop)}
-                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                          className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold"
                         >
                           Oficializar para todos
                         </button>
                         <button
                           type="button"
                           onClick={() => mantenerPrivadoPropuestaAdmin(prop)}
-                          className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 font-semibold"
+                          className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 font-semibold"
                         >
                           Dejar privado
                         </button>
@@ -1841,7 +1874,7 @@ export default function App() {
         )}
 
         {/* BLOQUE 1: DATOS CLIENTE, ARQUITECTO, MONEDA Y BOTONES RÁPIDOS */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <section className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2.5">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 text-xs">
             <div className="lg:col-span-6 space-y-2">
               <div className="grid grid-cols-12 items-center gap-2">
@@ -1897,14 +1930,14 @@ export default function App() {
                 />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-slate-700 uppercase">Moneda PDF:</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-bold text-slate-700 uppercase mr-1">Moneda PDF:</span>
                   {['UYU', 'USD', 'UI'].map((m) => (
                     <label
                       key={m}
-                      className={`px-2.5 py-1 rounded-lg border cursor-pointer font-bold ${
+                      className={`px-2.5 py-1 rounded-lg border cursor-pointer font-bold transition ${
                         monedaPdf === m
-                          ? 'bg-blue-600 text-white border-blue-600'
+                          ? 'bg-slate-900 text-white border-slate-900'
                           : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
                       }`}
                     >
@@ -1924,24 +1957,16 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setModalNuevoRubroOpen(true)}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 font-bold text-slate-800"
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 font-bold text-slate-800"
                   >
                     + Nuevo Rubro
                   </button>
                   <button
                     type="button"
                     onClick={() => setModalEditarDescripOpen(true)}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 font-bold text-slate-800"
+                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 font-bold text-slate-800"
                   >
                     Editar Descrip.
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => logoInputRef.current?.click()}
-                    className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 font-bold text-slate-800 inline-flex items-center gap-1"
-                  >
-                    <Upload className="w-3.5 h-3.5 text-blue-600" />
-                    <span>{estudio.logoUrl ? 'Cambiar Logo' : 'Logo PDF'}</span>
                   </button>
                 </div>
               </div>
@@ -1950,7 +1975,7 @@ export default function App() {
         </section>
 
         {/* BLOQUE 2: INGRESAR PRESUPUESTO Y TABLA DE RUBROS COTIZADOS */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <section className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-3">
           <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
             Ingresar Presupuesto ({rubrosEfectivos.length} rubros disponibles — doble clic en la tabla para editar el rubro y ver el Recomendado Matriz)
           </div>
@@ -1985,12 +2010,12 @@ export default function App() {
                         setBusquedaRubro(r.nombre);
                         setMostrarDropdownRubros(false);
                       }}
-                      className="w-full text-left px-3 py-2 hover:bg-blue-600 hover:text-white flex items-center justify-between gap-2 transition"
+                      className="w-full text-left px-3 py-2 hover:bg-slate-900 hover:text-white flex items-center justify-between gap-2 transition"
                     >
                       <span className="font-semibold truncate">
                         {r.nombre} {r.esAjustadoLocal ? '(*)' : ''}
                       </span>
-                      <span className="text-[10px] opacity-80 shrink-0">
+                      <span className="text-[10px] opacity-75 shrink-0">
                         {r.divide4Etapas
                           ? `${r.pctHonObra}% · USD ${r.costoObraUsdM2}/m²`
                           : `Mín. ${r.minUI} UI · ${r.unitUI} UI/m²`}
@@ -2028,7 +2053,7 @@ export default function App() {
                 {formatMoneda(previewMontoTrabajoUYU, monedaPdf, cotizaciones)}
               </div>
               {previewRecomendadoOficialUYU !== null && (
-                <div className="text-[10px] font-bold text-amber-700 text-right mt-0.5">
+                <div className="text-[10px] font-bold text-slate-600 text-right mt-0.5">
                   Sugerido Matriz: {formatMoneda(previewRecomendadoOficialUYU, monedaPdf, cotizaciones)}
                 </div>
               )}
@@ -2038,7 +2063,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={agregarRubroALista}
-                className="w-full py-2 px-4 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-extrabold uppercase tracking-wide inline-flex items-center justify-center gap-1.5 shadow-sm"
+                className="w-full py-2 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-extrabold uppercase tracking-wide inline-flex items-center justify-center gap-1.5 shadow-sm"
               >
                 <Plus className="w-4 h-4" />
                 <span>Agregar Rubro</span>
@@ -2057,13 +2082,13 @@ export default function App() {
                   <th className="px-3 py-2 text-center w-24">Desc. m²</th>
                   <th className="px-3 py-2 text-center w-24">Desc. Extra</th>
                   <th className="px-3 py-2 text-right w-36">Monto Cotizado</th>
-                  <th className="px-3 py-2 text-center w-24">Acciones</th>
+                  <th className="px-3 py-2 text-center w-20">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {itemsCalculados.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-8 text-center text-slate-400">
+                    <td colSpan={8} className="py-7 text-center text-slate-400">
                       Todavía no hay rubros cargados. Buscá un rubro arriba y tocá <strong>+ Agregar Rubro</strong>.
                     </td>
                   </tr>
@@ -2107,12 +2132,12 @@ export default function App() {
                       <td className="px-3 py-2 font-semibold text-slate-900">
                         {it.rubro?.nombre}
                         {it.rubro?.esAjustadoLocal && (
-                          <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-extrabold">
+                          <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 font-extrabold">
                             (*) Sin autorizar
                           </span>
                         )}
                         {it.rubro?.divide4Etapas && (
-                          <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-bold">
+                          <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-700 font-bold">
                             4 Etapas
                           </span>
                         )}
@@ -2121,16 +2146,16 @@ export default function App() {
                         {it.sup ? `${Number(it.sup).toLocaleString('es-UY')} m²` : '—'}
                       </td>
                       <td className="px-3 py-2 text-center text-slate-600">{it.calc.criterioTexto}</td>
-                      <td className="px-3 py-2 text-center font-semibold text-emerald-700">
+                      <td className="px-3 py-2 text-center font-semibold text-slate-700">
                         {it.calc.descM2 > 0.01 ? fmtPct(it.calc.descM2) : '—'}
                       </td>
-                      <td className="px-3 py-2 text-center font-semibold text-indigo-700">
+                      <td className="px-3 py-2 text-center font-semibold text-slate-700">
                         {Number(it.descExtra) > 0.01 ? fmtPct(it.descExtra) : '—'}
                       </td>
                       <td className="px-3 py-2 text-right font-extrabold text-slate-900">
                         {formatMoneda(it.calc.montoUYU, monedaPdf, cotizaciones)}
                         {it.calcOficial && (
-                          <div className="text-[10px] font-bold text-amber-700">
+                          <div className="text-[10px] font-semibold text-slate-500">
                             Rec.: {formatMoneda(it.calcOficial.montoUYU, monedaPdf, cotizaciones)}
                           </div>
                         )}
@@ -2147,7 +2172,7 @@ export default function App() {
                               descExtra: it.descExtra
                             });
                           }}
-                          className="p-1 text-blue-600 hover:bg-blue-50 rounded"
+                          className="p-1 text-slate-600 hover:bg-slate-200 rounded"
                           title="Editar m² / Desc."
                         >
                           <Edit3 className="w-3.5 h-3.5" />
@@ -2158,7 +2183,7 @@ export default function App() {
                             e.stopPropagation();
                             setItemsCotizados((prev) => prev.filter((x) => x.id !== it.id));
                           }}
-                          className="p-1 text-rose-500 hover:bg-rose-50 rounded ml-1"
+                          className="p-1 text-slate-500 hover:bg-slate-200 hover:text-slate-900 rounded ml-1"
                           title="Quitar renglón"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -2220,7 +2245,7 @@ export default function App() {
               </div>
               <div className="flex justify-between pt-1 border-t border-slate-300 text-sm">
                 <span className="font-extrabold text-slate-950">TOTAL HONORARIOS CON IVA:</span>
-                <span className="font-extrabold text-blue-700">
+                <span className="font-extrabold text-slate-950">
                   {formatMoneda(totalesHonorarios.totalConIvaUYU, monedaPdf, cotizaciones)}
                 </span>
               </div>
@@ -2228,54 +2253,43 @@ export default function App() {
           </div>
         </section>
 
-        {/* BLOQUE 3: ETAPAS A COTIZAR EN OBRA / REFORMA */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-extrabold uppercase text-slate-700">
-              Etapas a Cotizar en Obra / Reforma:
-            </span>
-            <div className="flex flex-wrap items-center gap-3">
-              {[
-                { key: 'e1', label: '1. Anteproyecto' },
-                { key: 'e2', label: '2. Permisos' },
-                { key: 'e3', label: '3. Proyecto Ejecutivo' },
-                { key: 'e4', label: '4. Dirección de Obra' }
-              ].map((et) => (
-                <label
-                  key={et.key}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 cursor-pointer font-semibold"
-                >
-                  <input
-                    type="checkbox"
-                    checked={etapasActivas[et.key]}
-                    onChange={(e) =>
-                      setEtapasActivas((prev) => ({ ...prev, [et.key]: e.target.checked }))
-                    }
-                    className="rounded text-blue-600"
-                  />
-                  <span>{et.label}</span>
-                </label>
-              ))}
-            </div>
-          </div>
-
+        {/* BLOQUE 3: ETAPAS OBRA / REFORMA (CHECKBOXES INTEGRADOS EN LOS ENCABEZADOS DE LA TABLA) */}
+        <section className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-xs">
-              <thead className="bg-slate-200 text-slate-700 text-[10px] uppercase">
+              <thead className="bg-slate-200 text-slate-800 text-[10px] uppercase">
                 <tr>
-                  <th className="px-3 py-2 text-left">Rubro Obra / Reforma</th>
+                  <th className="px-3 py-2 text-left">Rubro Obra / Reforma (tildá las etapas a cotizar)</th>
                   <th className="px-2 py-2 text-right w-20">Sup.</th>
-                  <th className="px-2 py-2 text-right">1. Anteproy.</th>
-                  <th className="px-2 py-2 text-right">2. Permisos</th>
-                  <th className="px-2 py-2 text-right">3. Ejecutivo</th>
-                  <th className="px-2 py-2 text-right">4. Dirección</th>
-                  <th className="px-3 py-2 text-right">Total 4 Etapas</th>
+                  {[
+                    { key: 'e1', label: '1. Anteproyecto' },
+                    { key: 'e2', label: '2. Permisos' },
+                    { key: 'e3', label: '3. Ejecutivo' },
+                    { key: 'e4', label: '4. Dirección' }
+                  ].map((et) => (
+                    <th key={et.key} className="px-2 py-2 text-right">
+                      <label className="inline-flex items-center justify-end gap-1.5 cursor-pointer select-none hover:text-slate-950">
+                        <input
+                          type="checkbox"
+                          checked={etapasActivas[et.key]}
+                          onChange={(e) =>
+                            setEtapasActivas((prev) => ({ ...prev, [et.key]: e.target.checked }))
+                          }
+                          className="rounded accent-slate-900"
+                        />
+                        <span className={etapasActivas[et.key] ? 'font-extrabold' : 'line-through opacity-55'}>
+                          {et.label}
+                        </span>
+                      </label>
+                    </th>
+                  ))}
+                  <th className="px-3 py-2 text-right">Total Etapas</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {itemsObraReforma.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-3 py-4 text-slate-400">
+                    <td colSpan={7} className="px-3 py-3.5 text-slate-400">
                       (Sin rubros de Obra Nueva o Reforma cargados actualmente)
                     </td>
                   </tr>
@@ -2284,25 +2298,25 @@ export default function App() {
                     <tr key={it.id} className="hover:bg-slate-50">
                       <td className="px-3 py-2 font-semibold text-slate-800">{it.rubro?.nombre}</td>
                       <td className="px-2 py-2 text-right">{it.sup} m²</td>
-                      <td className="px-2 py-2 text-right">
+                      <td className={`px-2 py-2 text-right ${etapasActivas.e1 ? '' : 'opacity-35'}`}>
                         {formatMoneda(it.calc.etapas.e1, monedaPdf, cotizaciones, 0)}{' '}
                         <span className="text-[10px] text-slate-500">({it.calc.etapas.p1.toFixed(1)}%)</span>
                       </td>
-                      <td className="px-2 py-2 text-right">
+                      <td className={`px-2 py-2 text-right ${etapasActivas.e2 ? '' : 'opacity-35'}`}>
                         {formatMoneda(it.calc.etapas.e2, monedaPdf, cotizaciones, 0)}{' '}
                         <span className="text-[10px] text-slate-500">({it.calc.etapas.p2.toFixed(1)}%)</span>
                       </td>
-                      <td className="px-2 py-2 text-right">
+                      <td className={`px-2 py-2 text-right ${etapasActivas.e3 ? '' : 'opacity-35'}`}>
                         {formatMoneda(it.calc.etapas.e3, monedaPdf, cotizaciones, 0)}{' '}
                         <span className="text-[10px] text-slate-500">({it.calc.etapas.p3.toFixed(1)}%)</span>
                       </td>
-                      <td className="px-2 py-2 text-right">
+                      <td className={`px-2 py-2 text-right ${etapasActivas.e4 ? '' : 'opacity-35'}`}>
                         {formatMoneda(it.calc.etapas.e4, monedaPdf, cotizaciones, 0)}{' '}
                         <span className="text-[10px] text-slate-500">({it.calc.etapas.p4.toFixed(1)}%)</span>
                       </td>
                       <td className="px-3 py-2 text-right font-extrabold text-slate-900">
                         {formatMoneda(it.calc.montoUYU, monedaPdf, cotizaciones)}{' '}
-                        <span className="text-[10px] text-blue-700">({it.calc.etapas.pctTotalObra.toFixed(1)}%)</span>
+                        <span className="text-[10px] text-slate-600">({it.calc.etapas.pctTotalObra.toFixed(1)}%)</span>
                       </td>
                     </tr>
                   ))
@@ -2311,13 +2325,13 @@ export default function App() {
               {itemsObraReforma.length > 0 && (
                 <tfoot className="bg-slate-100 font-extrabold text-slate-900 border-t border-slate-300">
                   <tr>
-                    <td className="px-3 py-2">==&gt; TOTAL DE LAS 4 ETAPAS</td>
+                    <td className="px-3 py-2">TOTAL DE LAS ETAPAS</td>
                     <td className="px-2 py-2 text-right">{totalesHonorarios.supObraTotal} m²</td>
                     <td className="px-2 py-2 text-right">{formatMoneda(totalesHonorarios.e1Total, monedaPdf, cotizaciones)}</td>
                     <td className="px-2 py-2 text-right">{formatMoneda(totalesHonorarios.e2Total, monedaPdf, cotizaciones)}</td>
                     <td className="px-2 py-2 text-right">{formatMoneda(totalesHonorarios.e3Total, monedaPdf, cotizaciones)}</td>
                     <td className="px-2 py-2 text-right">{formatMoneda(totalesHonorarios.e4Total, monedaPdf, cotizaciones)}</td>
-                    <td className="px-3 py-2 text-right text-blue-700">
+                    <td className="px-3 py-2 text-right text-slate-950">
                       {formatMoneda(
                         totalesHonorarios.e1Total +
                           totalesHonorarios.e2Total +
@@ -2334,73 +2348,80 @@ export default function App() {
           </div>
         </section>
 
-        {/* BLOQUE 4: 7 GASTOS FIJOS CONFIGURABLES + BOTÓN IMPRIMIR PDF */}
-        <section className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
-            Gastos Fijos (Cada botón "Configurar" abre el formulario oficial de ese gasto · En el PDF solo aparecen los marcados)
+        {/* BLOQUE 4: GASTOS FIJOS COMPACTOS (1 FRANJA DE 7 MÓDULOS) + BOTÓN IMPRIMIR PDF */}
+        <section className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-600">
+              Gastos Fijos (solo los marcados salen en el PDF · tocá el ícono para configurar)
+            </span>
+            <span className={`text-[11px] ${avisoRecomendadoFila ? 'text-slate-900 font-bold' : 'text-slate-500'}`}>
+              {avisoRecomendadoFila || (
+                <>
+                  Notas PDF: <strong className="text-slate-700">{categoriasActivasTexto}</strong>
+                </>
+              )}
+            </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
-            {listaGastosCards.map((g) => (
-              <div
-                key={g.key}
-                className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border transition ${
-                  gastos[g.key].activo
-                    ? 'bg-blue-50/70 border-blue-400'
-                    : 'bg-slate-50 border-slate-200'
-                }`}
-              >
-                <label className="flex items-center gap-2 cursor-pointer font-bold text-slate-800 flex-1 min-w-0">
-                  <input
-                    type="checkbox"
-                    checked={gastos[g.key].activo}
-                    onChange={(e) =>
-                      setGastos((prev) => ({
-                        ...prev,
-                        [g.key]: { ...prev[g.key], activo: e.target.checked }
-                      }))
-                    }
-                    className="rounded text-blue-600"
-                  />
-                  <span className="truncate">
-                    {g.num}. {g.label}{' '}
-                    <span className="text-slate-500 font-semibold">
-                      ({Math.round(convertirDesdeUYU(g.monto, monedaPdf, cotizaciones)).toLocaleString('es-UY')})
-                    </span>
-                  </span>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setModalGastoActivo(g.key)}
-                  className="px-3 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 font-bold text-slate-700 shrink-0"
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 text-[11px]">
+            {listaGastosCards.map((g) => {
+              const activo = gastos[g.key].activo;
+              return (
+                <div
+                  key={g.key}
+                  className={`flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg border transition ${
+                    activo
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-slate-300'
+                  }`}
                 >
-                  Configurar
-                </button>
-              </div>
-            ))}
+                  <label className="flex items-center gap-1.5 cursor-pointer min-w-0 flex-1">
+                    <input
+                      type="checkbox"
+                      checked={activo}
+                      onChange={(e) =>
+                        setGastos((prev) => ({
+                          ...prev,
+                          [g.key]: { ...prev[g.key], activo: e.target.checked }
+                        }))
+                      }
+                      className="rounded accent-slate-600 shrink-0"
+                    />
+                    <div className="min-w-0 leading-tight">
+                      <div className="font-bold truncate">{g.num}. {g.label}</div>
+                      <div className={`text-[10px] truncate ${activo ? 'text-slate-300' : 'text-slate-500'}`}>
+                        {Math.round(convertirDesdeUYU(g.monto, monedaPdf, cotizaciones)).toLocaleString('es-UY')}
+                      </div>
+                    </div>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setModalGastoActivo(g.key)}
+                    title={`Configurar ${g.label}`}
+                    className={`p-1 rounded transition shrink-0 ${
+                      activo
+                        ? 'hover:bg-slate-700 text-slate-200'
+                        : 'hover:bg-slate-200 text-slate-500 hover:text-slate-900'
+                    }`}
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              );
+            })}
           </div>
 
-          <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-0.5 text-xs">
-              <div className="font-extrabold text-slate-900 text-sm">
-                GASTOS FIJOS: {formatMoneda(montosGastosUYU.totalActivos, monedaPdf, cotizaciones)} |{' '}
-                <span className="text-blue-700">
-                  TOTAL GENERAL: {formatMoneda(totalGeneralConGastosUYU, monedaPdf, cotizaciones)}
-                </span>
-              </div>
-              <div className={`text-[11px] ${avisoRecomendadoFila ? 'text-amber-700 font-bold' : 'text-slate-500'}`}>
-                {avisoRecomendadoFila || (
-                  <>
-                    Textos del PDF según títulos: <strong>{categoriasActivasTexto}</strong>
-                  </>
-                )}
-              </div>
+          <div className="pt-2.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div className="font-extrabold text-slate-900 text-xs sm:text-sm">
+              GASTOS FIJOS: {formatMoneda(montosGastosUYU.totalActivos, monedaPdf, cotizaciones)}{' '}
+              <span className="text-slate-400 mx-1">|</span>
+              TOTAL GENERAL: {formatMoneda(totalGeneralConGastosUYU, monedaPdf, cotizaciones)}
             </div>
 
             <button
               type="button"
               onClick={() => window.print()}
-              className="px-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm tracking-wide inline-flex items-center gap-2 shadow-md"
+              className="px-5 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 text-white font-extrabold text-xs sm:text-sm tracking-wide inline-flex items-center gap-2 shadow-sm"
             >
               <Printer className="w-4 h-4" />
               <span>GUARDAR / IMPRIMIR PDF</span>
@@ -3341,7 +3362,7 @@ export default function App() {
             </div>
 
             {modalEditarRubroMatriz.oficialRef && (
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 font-bold text-[11px]">
+              <div className="p-3 rounded-xl bg-slate-100 border border-slate-300 text-slate-800 font-bold text-[11px]">
                 RECOMENDADO MATRIZ OFICIAL → Mínimo: {modalEditarRubroMatriz.oficialRef.minUI} U.I. ($ {(modalEditarRubroMatriz.oficialRef.minUI * cotizaciones.ui).toLocaleString('es-UY', { maximumFractionDigits: 0 })})
                 {modalEditarRubroMatriz.esObra
                   ? ` | Obra: USD ${modalEditarRubroMatriz.oficialRef.costoObraUsdM2}/m² | Hon.: ${modalEditarRubroMatriz.oficialRef.pctHonObra}%`
@@ -3595,7 +3616,7 @@ export default function App() {
             <button
               type="button"
               onClick={crearNuevaPropuesta}
-              className="px-3.5 py-2 rounded-xl bg-blue-600 text-white font-bold inline-flex items-center gap-1.5"
+              className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold inline-flex items-center gap-1.5"
             >
               <Plus className="w-4 h-4" />
               <span>Nuevo Presupuesto de Honorarios</span>
@@ -3618,14 +3639,14 @@ export default function App() {
                         cargarPropuestaEnMemoria(p);
                         setModalMisPropuestasOpen(false);
                       }}
-                      className="px-3 py-1 rounded-lg bg-blue-50 text-blue-700 font-bold"
+                      className="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-900 font-bold"
                     >
                       Abrir
                     </button>
                     <button
                       type="button"
                       onClick={() => eliminarPropuesta(p.id)}
-                      className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg"
+                      className="p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 rounded-lg"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -3653,46 +3674,55 @@ export default function App() {
 // ============================================================================
 // PORTAL DE INGRESO
 // ============================================================================
+// PORTAL DE INGRESO SOBRIO (SIN PESTAÑA ADMINISTRADOR — ACCESO OCULTO POR CORREO)
+// ============================================================================
 function AuthPortalHonorarios({ fbUser, registeredUsers, claveMaestra, onRegisterLocal, onLoginSuccess }) {
-  const [modo, setModo] = useState('USUARIO');
   const [registro, setRegistro] = useState(false);
   const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [claveAdm, setClaveAdm] = useState('');
   const [err, setErr] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErr('');
-    if (modo === 'ADMIN') {
-      if (claveAdm.trim() !== (claveMaestra || 'Brune2007')) {
-        setErr('Clave de administrador incorrecta.');
-        return;
-      }
-      const acc = {
-        id: 'acc_admin_hon',
-        nombre: nombre.trim() || 'Administrador',
-        email: email || 'admin@estudio.com',
-        isAdmin: true
-      };
-      onLoginSuccess(acc, true);
-      return;
-    }
 
-    const mail = email.trim().toLowerCase();
-    if (!mail || !password.trim()) {
+    const entradaCorreo = email.trim().toLowerCase();
+    if (!entradaCorreo || !password.trim()) {
       setErr('Completá correo y contraseña.');
       return;
     }
-    const id = 'acc_' + mail.replace(/[^a-z0-9]/g, '_');
-    const existe = registeredUsers.find((u) => u.id === id || u.email === mail);
+
+    // Acceso oculto de administrador escribiendo "administrador" en el campo de correo
+    if (!registro && (entradaCorreo === 'administrador' || entradaCorreo === 'adminsitrador')) {
+      if (password.trim() !== (claveMaestra || 'Brune2007')) {
+        setErr('Contraseña incorrecta.');
+        return;
+      }
+      onLoginSuccess(
+        {
+          id: 'acc_admin_hon',
+          nombre: 'Dirección del Estudio',
+          email: 'administrador',
+          isAdmin: true
+        },
+        true
+      );
+      return;
+    }
+
+    const id = 'acc_' + entradaCorreo.replace(/[^a-z0-9]/g, '_');
+    const existe = registeredUsers.find((u) => u.id === id || u.email === entradaCorreo);
 
     if (registro) {
+      if (entradaCorreo === 'administrador' || entradaCorreo === 'adminsitrador') {
+        setErr('Ingresá un correo electrónico válido para crear tu cuenta.');
+        return;
+      }
       const nueva = {
         id,
-        nombre: nombre.trim() || mail.split('@')[0],
-        email: mail,
+        nombre: nombre.trim() || entradaCorreo.split('@')[0],
+        email: entradaCorreo,
         passwordHash: hashClaveSimple(password),
         createdAt: HOY_ISO
       };
@@ -3705,7 +3735,7 @@ function AuthPortalHonorarios({ fbUser, registeredUsers, claveMaestra, onRegiste
       onLoginSuccess(nueva, false);
     } else {
       if (!existe) {
-        setErr('Cuenta no encontrada. Tocá "¿Primera vez? Crear cuenta nueva".');
+        setErr('Cuenta no encontrada. Seleccioná "Crear cuenta" para registrarte.');
         return;
       }
       if (existe.passwordHash && existe.passwordHash !== hashClaveSimple(password)) {
@@ -3718,14 +3748,14 @@ function AuthPortalHonorarios({ fbUser, registeredUsers, claveMaestra, onRegiste
 
   return (
     <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-3xl p-7 shadow-2xl space-y-5">
+      <div className="w-full max-w-md bg-white rounded-3xl p-7 shadow-2xl border border-slate-200 space-y-5">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-slate-950 text-white flex items-center justify-center">
             <Building2 className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="font-extrabold text-slate-900 text-base">Presupuestador de Honorarios</h1>
-            <p className="text-xs text-slate-500">Arquitectura · UI / USD / UR · Intendencias y DNB</p>
+            <h1 className="font-extrabold text-slate-950 text-base">Presupuestador de Honorarios</h1>
+            <p className="text-xs text-slate-500">Arquitectura · U.I. / USD / U.R.</p>
           </div>
         </div>
 
@@ -3733,84 +3763,66 @@ function AuthPortalHonorarios({ fbUser, registeredUsers, claveMaestra, onRegiste
           <button
             type="button"
             onClick={() => {
-              setModo('USUARIO');
+              setRegistro(false);
               setErr('');
             }}
-            className={`py-2 rounded-lg inline-flex items-center justify-center gap-1.5 ${
-              modo === 'USUARIO' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+            className={`py-2 rounded-lg transition ${
+              !registro ? 'bg-slate-950 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <UserCheck className="w-4 h-4" />
-            Arquitecto / Estudio
+            Ingresar
           </button>
           <button
             type="button"
             onClick={() => {
-              setModo('ADMIN');
+              setRegistro(true);
               setErr('');
             }}
-            className={`py-2 rounded-lg inline-flex items-center justify-center gap-1.5 ${
-              modo === 'ADMIN' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'
+            className={`py-2 rounded-lg transition ${
+              registro ? 'bg-slate-950 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Lock className="w-4 h-4" />
-            Administrador
+            Crear cuenta
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3">
-          {(registro || modo === 'ADMIN') && (
+          {registro && (
             <input
               type="text"
               placeholder="Nombre o Estudio de Arquitectura"
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-slate-900"
             />
           )}
           <input
-            type="email"
-            placeholder="correo@estudio.com"
+            type="text"
+            placeholder="Correo electrónico"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-slate-900"
           />
-          {modo === 'USUARIO' ? (
-            <input
-              type="password"
-              placeholder="Contraseña"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-            />
-          ) : (
-            <input
-              type="password"
-              placeholder="Clave maestra (Brune2007)"
-              value={claveAdm}
-              onChange={(e) => setClaveAdm(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-            />
-          )}
+          <input
+            type="password"
+            placeholder="Contraseña"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-slate-900"
+          />
           {err && (
-            <div className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+            <div className="text-xs text-slate-800 bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 font-semibold">
               {err}
             </div>
           )}
-          <button type="submit" className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm">
-            {modo === 'ADMIN' ? 'Entrar como Admin' : registro ? 'Crear cuenta' : 'Ingresar'}
+          <button
+            type="submit"
+            className="w-full py-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 text-white font-bold text-sm transition"
+          >
+            {registro ? 'Crear cuenta' : 'Ingresar'}
           </button>
         </form>
 
-        {modo === 'USUARIO' && (
-          <button
-            type="button"
-            onClick={() => setRegistro((v) => !v)}
-            className="w-full text-center text-xs text-slate-600 hover:text-slate-900"
-          >
-            {registro ? 'Ya tengo cuenta — Iniciar sesión' : '¿Primera vez? Crear cuenta nueva'}
-          </button>
-        )}
         <div className="text-[11px] text-slate-400 text-center">
           Nube: {fbUser?.uid ? 'Activa' : 'Local'}
         </div>
